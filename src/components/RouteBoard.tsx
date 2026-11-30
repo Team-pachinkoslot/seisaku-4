@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // 進捗表示：イラスト風の路線図（表示専用。判定ロジックは持たない）
 
@@ -10,8 +10,22 @@ type RouteBoardProps = {
   stations: Station[];
   currentStep: number; // 挑戦中のステージ（0始まり）
   isCleared: boolean; // 全ステージクリア済みか
+  ready: boolean; // 保存済みの進捗の復元が終わったか
+  feedback: { type: "error" | "success"; text: string } | null; // 不正解の演出に使う
   onReset: () => void;
 };
+
+// 路線図が「最後に表示した位置」。再読み込み後に走行を一度だけ見せ、繰り返さないために使う
+const SHOWN_KEY = "railway-ctf-train-shown";
+
+// 演出の時間（発車〜到着で約2.7秒）
+const DOOR_MS = 450;
+const RUN_MS = 1800;
+const ARRIVE_MS = 500;
+const ALERT_MS = 1200;
+const CONFETTI_MS = 3200;
+
+type Phase = "idle" | "closing" | "running" | "arriving";
 
 // 小さな駅舎（屋根・壁・窓・ドア・ホーム）
 function StationHouse() {
@@ -46,23 +60,46 @@ function TerminalHouse() {
   );
 }
 
+// 両開きのドア（開くと扉が左右の戸袋へ寄る）
+function TrainDoor({ x }: { x: number }) {
+  return (
+    <g>
+      <rect className="il-tdoor-frame" x={x} y="15" width="16" height="30" rx="3" />
+      <rect className="il-tdoor-leaf il-tdoor-l" x={x} y="15" width="8" height="30" rx="2" />
+      <rect className="il-tdoor-leaf il-tdoor-r" x={x + 8} y="15" width="8" height="30" rx="2" />
+    </g>
+  );
+}
+
+function Wheel({ cx }: { cx: number }) {
+  return (
+    <g className="il-wheel">
+      <circle cx={cx} cy="49" r="6" />
+      <path d={`M${cx - 4} 49 H${cx + 4} M${cx} 45 V53`} />
+    </g>
+  );
+}
+
 // 横から見た電車（車体・窓・ドア・車輪）。右向き
 function Train() {
   return (
     <svg className="il-train-svg" viewBox="0 0 160 56" aria-hidden="true">
-      <path className="il-panto" d="M60 10 L70 2 L80 10" />
-      <path className="il-body" d="M10 10 H124 Q150 10 155 34 V42 Q155 47 150 47 H10 Q5 47 5 42 V15 Q5 10 10 10 Z" />
-      <rect className="il-stripe" x="5" y="34" width="150" height="6" />
-      <rect className="il-twindow" x="14" y="17" width="18" height="12" rx="3" />
-      <rect className="il-tdoor" x="38" y="15" width="16" height="30" rx="3" />
-      <rect className="il-twindow" x="60" y="17" width="18" height="12" rx="3" />
-      <rect className="il-twindow" x="84" y="17" width="18" height="12" rx="3" />
-      <rect className="il-tdoor" x="108" y="15" width="16" height="30" rx="3" />
-      <path className="il-twindow" d="M130 17 H138 Q146 18 149 29 H130 Z" />
-      <circle className="il-wheel" cx="24" cy="49" r="6" />
-      <circle className="il-wheel" cx="42" cy="49" r="6" />
-      <circle className="il-wheel" cx="118" cy="49" r="6" />
-      <circle className="il-wheel" cx="136" cy="49" r="6" />
+      <g className="il-tbody">
+        <path className="il-panto" d="M60 10 L70 2 L80 10" />
+        <path className="il-body" d="M10 10 H124 Q150 10 155 34 V42 Q155 47 150 47 H10 Q5 47 5 42 V15 Q5 10 10 10 Z" />
+        <rect className="il-stripe" x="6.5" y="34" width="147" height="6" />
+        <rect className="il-twindow" x="14" y="17" width="18" height="12" rx="3" />
+        <TrainDoor x={38} />
+        <rect className="il-twindow" x="60" y="17" width="18" height="12" rx="3" />
+        <rect className="il-twindow" x="84" y="17" width="18" height="12" rx="3" />
+        <TrainDoor x={108} />
+        <path className="il-twindow" d="M130 17 H138 Q146 18 149 29 H130 Z" />
+        <circle className="il-lamp" cx="149" cy="38" r="3.5" />
+      </g>
+      <Wheel cx={24} />
+      <Wheel cx={42} />
+      <Wheel cx={118} />
+      <Wheel cx={136} />
     </svg>
   );
 }
@@ -75,24 +112,120 @@ function Cloud({ className }: { className: string }) {
   );
 }
 
-export default function RouteBoard({ stations, currentStep, isCleared, onReset }: RouteBoardProps) {
+// 紙吹雪（位置・色・速さは固定の計算で散らす）
+const CONFETTI_COLORS = ["#e5484d", "#f5b82e", "#2fb36b", "#4f8fe0", "#b062e0", "#ff8c1a"];
+const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
+  x0: ((i * 37) % 60) - 30,
+  x: ((i * 53) % 160) - 80,
+  r: ((i * 97) % 720) - 360,
+  delay: (i % 7) * 0.08,
+  dur: 1.4 + ((i * 13) % 9) / 10,
+  color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+  round: i % 3 === 0,
+}));
+
+function readShown(): { pos: number; done: number } | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(SHOWN_KEY) || "null");
+    return v && Number.isInteger(v.pos) && Number.isInteger(v.done) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function RouteBoard({ stations, currentStep, isCleared, ready, feedback, onReset }: RouteBoardProps) {
   const n = stations.length;
   const goalIndex = n - 1;
-  // 電車の位置：挑戦中の駅。全クリア時は終着駅
-  const trainIndex = isCleared ? goalIndex : currentStep;
+  // 目標：電車がいるべき駅と、チェックを付ける駅の数（今の進捗から計算）
+  const target = isCleared ? goalIndex : currentStep;
+  const doneCount = isCleared ? n : currentStep;
   const colCenter = (i: number) => `${((i + 0.5) / n) * 100}%`;
-  const statusText = isCleared ? "到着" : `第${stations[currentStep].id}駅`;
   const cols = { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
 
-  // 再読み込み直後の復元では電車を走らせず、その後の進行だけアニメーションさせる
-  const [animate, setAnimate] = useState(false);
+  // 表示中の状態（演出のため、進捗より少し遅れて追いかける）
+  const [pos, setPos] = useState<number | null>(null);
+  const [checks, setChecks] = useState(0);
+  const [popFrom, setPopFrom] = useState(n); // この番号以降のチェックは「ポン」と出す
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [confetti, setConfetti] = useState(false);
+  const [alert, setAlert] = useState(false);
+
+  const shownRef = useRef<{ pos: number; done: number } | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
+
+  // 進捗が変わったら：前の駅 → 次の駅 の走行を一度だけ演出する
   useEffect(() => {
-    const t = setTimeout(() => setAnimate(true), 300);
-    return () => clearTimeout(t);
-  }, []);
+    if (!ready) return;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+
+    const from = shownRef.current ?? readShown() ?? { pos: target, done: doneCount };
+    const to = { pos: target, done: doneCount };
+    shownRef.current = to;
+    sessionStorage.setItem(SHOWN_KEY, JSON.stringify(to)); // 先に記録：途中で再読み込みしても繰り返さない
+
+    const place = () => {
+      setPos(to.pos);
+      setChecks(to.done);
+      setPhase("idle");
+    };
+    const forward = to.pos >= from.pos && to.done >= from.done;
+    const changed = to.pos !== from.pos || to.done !== from.done;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!forward || !changed || reduce) {
+      setPopFrom(reduce && forward && changed ? from.done : n);
+      place();
+      return;
+    }
+
+    const arrive = () => {
+      setPhase("arriving"); // ドアが開く
+      setPopFrom(from.done);
+      setChecks(to.done);
+      if (to.done === n && from.done < n) {
+        setConfetti(true);
+        later(CONFETTI_MS, () => setConfetti(false));
+      }
+      later(ARRIVE_MS, () => setPhase("idle"));
+    };
+
+    setPos(from.pos);
+    setChecks(from.done);
+    if (to.pos > from.pos) {
+      setPhase("closing"); // ドアが閉まる
+      later(DOOR_MS, () => {
+        setPhase("running"); // 加速 → 減速して次の駅へ
+        setPos(to.pos);
+      });
+      later(DOOR_MS + RUN_MS, arrive);
+    } else {
+      arrive(); // 終着駅に停車したまま全問クリア
+    }
+  }, [ready, target, doneCount, n]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // 不正解：電車が震えて赤ランプが点滅
+  useEffect(() => {
+    if (feedback?.type !== "error") return;
+    setAlert(false);
+    const raf = requestAnimationFrame(() => setAlert(true));
+    const t = setTimeout(() => setAlert(false), ALERT_MS);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
+  }, [feedback]);
+
+  const shownPos = pos ?? target;
+  const arrived = isCleared && checks === n;
+  const statusText = arrived ? "到着" : `第${stations[shownPos].id}駅`;
+  const doorsClosed = phase === "closing" || phase === "running";
 
   return (
-    <section className={`il${animate ? " il-animate" : ""}`} aria-label="進捗">
+    <section className="il" aria-label="進捗">
       {/* 背景：空・雲・街並み・地面 */}
       <Cloud className="il-cloud-1" />
       <Cloud className="il-cloud-2" />
@@ -103,7 +236,7 @@ export default function RouteBoard({ stations, currentStep, isCleared, onReset }
       <div className="il-ground" aria-hidden="true" />
 
       {/* 左上：現在の駅の札 ／ 右上：最初から */}
-      <div className="il-tag" aria-live="polite">
+      <div className={`il-tag${arrived ? " il-tag-arrived" : ""}`} aria-live="polite">
         {statusText}
       </div>
       <button type="button" className="il-reset" onClick={onReset}>
@@ -114,7 +247,8 @@ export default function RouteBoard({ stations, currentStep, isCleared, onReset }
       <div className="il-row il-houses" style={cols}>
         {stations.map((s, i) => {
           const isGoal = i === goalIndex;
-          const state = isCleared || i < currentStep ? "done" : i === currentStep ? "current" : "todo";
+          const done = i < checks;
+          const state = done ? "done" : i === shownPos ? "current" : "todo";
           return (
             <div key={s.id} className={`il-col il-${state}${isGoal ? " il-goal" : ""}`}>
               <div className="il-house">
@@ -124,8 +258,8 @@ export default function RouteBoard({ stations, currentStep, isCleared, onReset }
                   </span>
                 )}
                 {isGoal ? <TerminalHouse /> : <StationHouse />}
-                {state === "done" && (
-                  <svg className="il-check" viewBox="0 0 24 24" aria-hidden="true">
+                {done && (
+                  <svg className={`il-check${i >= popFrom ? " il-pop" : ""}`} viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="12" r="10.5" />
                     <path d="M7 12.5 L10.5 16 L17 8.5" />
                   </svg>
@@ -143,15 +277,56 @@ export default function RouteBoard({ stations, currentStep, isCleared, onReset }
       {/* 線路（左＝始発、右＝終着） */}
       <div className="il-track" aria-hidden="true" />
 
-      {/* 電車（現在の駅に停車。正解すると右へ走る） */}
-      <div className="il-train" style={{ left: colCenter(trainIndex) }} aria-hidden="true">
-        <Train />
+      {/* 電車（停車中は揺れ、正解するとドアを閉めて次の駅へ走る） */}
+      <div
+        className={[
+          "il-train",
+          pos === null ? "il-hidden" : "",
+          `il-${phase}`,
+          doorsClosed ? "il-doors-closed" : "",
+          alert ? "il-alert" : "",
+        ].join(" ")}
+        style={{ left: colCenter(shownPos) }}
+        aria-hidden="true"
+      >
+        {phase === "running" && (
+          <div className="il-wind">
+            <span />
+            <span />
+            <span />
+          </div>
+        )}
+        <div className="il-train-shake">
+          <Train />
+        </div>
       </div>
+
+      {/* 全問クリア：終着駅で紙吹雪 */}
+      {confetti && (
+        <div className="il-confetti" style={{ left: colCenter(goalIndex) }} aria-hidden="true">
+          {CONFETTI.map((c, i) => (
+            <span
+              key={i}
+              className={c.round ? "il-round" : ""}
+              style={
+                {
+                  "--x0": `${c.x0}px`,
+                  "--x": `${c.x}px`,
+                  "--r": `${c.r}deg`,
+                  background: c.color,
+                  animationDelay: `${c.delay}s`,
+                  animationDuration: `${c.dur}s`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
+      )}
 
       {/* 駅名の看板 */}
       <div className="il-row il-signs" style={cols} aria-hidden="true">
         {stations.map((s, i) => {
-          const state = isCleared || i < currentStep ? "done" : i === currentStep ? "current" : "todo";
+          const state = i < checks ? "done" : i === shownPos ? "current" : "todo";
           return (
             <div key={s.id} className="il-col">
               <span className={`il-sign il-sign-${state}${i === goalIndex ? " il-sign-goal" : ""}`}>{s.name}</span>
