@@ -71,7 +71,6 @@ export default function Home() {
   const [inputValue, setInputValue] = useState("");
   const [feedback, setFeedback] = useState<{ type: "error" | "success"; text: string } | null>(null);
   const [showHint, setShowHint] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
 
   const [restored, setRestored] = useState(false);
@@ -97,25 +96,6 @@ export default function Home() {
     if (!restored) return;
     sessionStorage.setItem(PROGRESS_KEY, JSON.stringify({ currentStep, isCleared }));
   }, [restored, currentStep, isCleared]);
-
-  const handleReset = () => {
-    sessionStorage.removeItem(PROGRESS_KEY);
-    window.location.reload();
-  };
-
-  useEffect(() => {
-    if (isCleared) return;
-    const timer = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isCleared]);
-
-  const formatTime = (sec: number) => {
-    const m = Math.floor(sec / 60).toString().padStart(2, "0");
-    const s = (sec % 60).toString().padStart(2, "0");
-    return `${m}:${s}`;
-  };
 
   const handleInputSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,13 +134,7 @@ export default function Home() {
   return (
     <main className="app">
       {/* 上段：進捗（電光掲示板風の路線図） */}
-      <RouteBoard
-        stations={STATIONS}
-        currentStep={currentStep}
-        isCleared={isCleared}
-        elapsed={formatTime(elapsedSeconds)}
-        onReset={handleReset}
-      />
+      <RouteBoard stations={STATIONS} currentStep={currentStep} isCleared={isCleared} />
 
       {/* 下段：左＝問題と答え ／ 右＝ターミナル */}
       <div className="app-bottom">

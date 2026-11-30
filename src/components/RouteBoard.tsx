@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-// 進捗表示：駅ホームの案内板＋電光掲示板風の路線図（表示専用。判定ロジックは持たない）
+// 進捗表示：電光掲示板風の路線図（表示専用。判定ロジックは持たない）
 
 type Station = { id: number; number: string; name: string };
 
@@ -10,8 +10,6 @@ type RouteBoardProps = {
   stations: Station[];
   currentStep: number; // 挑戦中のステージ（0始まり）
   isCleared: boolean; // 全ステージクリア済みか
-  elapsed: string;
-  onReset: () => void;
 };
 
 // 横向きの電車（右向き・先頭が斜め）
@@ -23,7 +21,7 @@ function TrainIcon() {
   );
 }
 
-export default function RouteBoard({ stations, currentStep, isCleared, elapsed, onReset }: RouteBoardProps) {
+export default function RouteBoard({ stations, currentStep, isCleared }: RouteBoardProps) {
   const n = stations.length;
   const goalIndex = n - 1;
   // 電車の位置：挑戦中の駅。全クリア時は終着駅
@@ -40,33 +38,7 @@ export default function RouteBoard({ stations, currentStep, isCleared, elapsed, 
 
   return (
     <section className="rb" aria-label="進捗">
-      {/* 1. 案内板（灰色の帯） */}
-      <div className="rb-sign">
-        <div className="rb-sign-line">
-          <div className="rb-sign-ja">
-            サイバー防衛線<span className="rb-sign-sub">（本線）</span>
-          </div>
-          <div className="rb-sign-en">Cyber Defense Line</div>
-        </div>
-        <div className="rb-sign-color" aria-hidden="true">
-          JY
-        </div>
-        <div className="rb-sign-dest">
-          <div className="rb-sign-ja">中央制御・終着ターミナル方面</div>
-          <div className="rb-sign-en">for Central Control &amp; Final Terminal</div>
-        </div>
-        <div className="rb-tools">
-          <span className="rb-time" title="経過時間">
-            <span className="rb-time-label">経過時間</span>
-            {elapsed}
-          </span>
-          <button type="button" className="rb-reset" onClick={onReset}>
-            最初から
-          </button>
-        </div>
-      </div>
-
-      {/* 2. 電光掲示板（黒い枠） */}
+      {/* 電光掲示板（黒い枠） */}
       <div className="rb-led">
         <div className="rb-status" aria-live="polite">
           {statusText}

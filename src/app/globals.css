@@ -57,7 +57,7 @@ body {
   border-radius: 8px;
 }
 
-/* ---------- 進捗：案内板＋電光掲示板 ---------- */
+/* ---------- 進捗：電光掲示板 ---------- */
 .rb {
   overflow: hidden;
   background: #2e3135; /* 掲示板の筐体 */
@@ -65,94 +65,10 @@ body {
   border-radius: 8px;
 }
 
-/* 1. 案内板（灰色の帯・白文字） */
-.rb-sign {
-  display: flex;
-  align-items: stretch;
-  gap: 18px;
-  padding: 6px 16px 0;
-  color: #fff;
-  background: linear-gradient(#64686d, #575b60);
-  border-bottom: 2px solid #1f2124;
-}
-.rb-sign-line,
-.rb-sign-dest {
-  padding-bottom: 6px;
-  line-height: 1.2;
-  min-width: 0;
-}
-.rb-sign-ja {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-.rb-sign-sub {
-  font-size: 14px;
-  font-weight: 400;
-}
-.rb-sign-en {
-  font-size: 11px;
-  color: #e4e6e8;
-  letter-spacing: 0.03em;
-}
-.rb-sign-color {
-  flex: none;
-  width: 30px;
-  min-height: 46px;
-  padding-top: 4px;
-  display: flex;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 800;
-  color: #222;
-  background: #f6d400;
-}
-
-.rb-tools {
-  margin-left: auto;
-  padding-bottom: 6px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.rb-time {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  padding: 2px 10px;
-  font-family: ui-monospace, monospace;
-  font-size: 15px;
-  font-weight: 700;
-  color: #ffc04d;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 4px;
-}
-.rb-time-label {
-  font-family: system-ui, sans-serif;
-  font-size: 10px;
-  font-weight: 400;
-  color: #ddd;
-}
-.rb-reset {
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  color: #fff;
-  background: #2a2d31;
-  border: 1px solid #8a8e93;
-  border-radius: 4px;
-  padding: 6px 12px;
-  cursor: pointer;
-}
-.rb-reset:hover {
-  background: #3a3e43;
-}
-
-/* 2. 電光掲示板（黒い横長の枠）。消灯LEDの粒を背景に敷く */
+/* 電光掲示板（黒い横長の枠）。消灯LEDの粒を背景に敷く */
 .rb-led {
   position: relative;
-  margin: 8px 10px 10px;
+  margin: 8px;
   padding: 8px 18px 6px;
   border: 2px solid #111;
   background-color: #050505;
@@ -543,20 +459,6 @@ body {
   .app {
     padding: 8px;
     gap: 8px;
-  }
-  .rb-sign {
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    padding: 6px 10px 0;
-  }
-  .rb-sign-ja {
-    font-size: 15px;
-  }
-  .rb-sign-en {
-    display: none;
-  }
-  .rb-sign-color {
-    min-height: 36px;
   }
   .rb-led {
     margin: 6px;
