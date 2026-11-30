@@ -139,14 +139,7 @@ export default function Home() {
   return (
     <main className="app">
       {/* 上段：進捗（イラスト風の路線図） */}
-      <RouteBoard
-        stations={STATIONS}
-        currentStep={currentStep}
-        isCleared={isCleared}
-        ready={restored}
-        feedback={feedback}
-        onReset={handleReset}
-      />
+      <RouteBoard stations={STATIONS} currentStep={currentStep} isCleared={isCleared} onReset={handleReset} />
 
       {/* 下段：左＝問題と答え ／ 右＝ターミナル */}
       <div className="app-bottom">

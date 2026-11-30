@@ -66,24 +66,23 @@ body {
   font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
 }
 
-/* 雲（左から右へゆっくり流れる） */
+/* 雲 */
 .il-cloud {
   position: absolute;
   z-index: 0;
-  left: -130px;
   fill: #fff;
   stroke: var(--il-line);
   stroke-width: 3;
   stroke-linejoin: round;
-  animation: il-flow linear infinite;
+  animation: il-drift 9s ease-in-out infinite alternate;
 }
-.il-cloud-1 { top: 16px; width: 92px; animation-duration: 70s; animation-delay: -18s; }
-.il-cloud-2 { top: 40px; width: 66px; animation-duration: 95s; animation-delay: -55s; }
-.il-cloud-3 { top: 10px; width: 104px; animation-duration: 80s; animation-delay: -66s; }
+.il-cloud-1 { top: 16px; left: 18%; width: 92px; }
+.il-cloud-2 { top: 40px; left: 52%; width: 66px; animation-delay: -3s; }
+.il-cloud-3 { top: 10px; left: 78%; width: 104px; animation-delay: -6s; }
 
-@keyframes il-flow {
-  from { left: -130px; }
-  to { left: 100%; }
+@keyframes il-drift {
+  from { transform: translateX(-10px); }
+  to { transform: translateX(10px); }
 }
 
 /* 遠くの街並み */
@@ -263,12 +262,8 @@ body {
   width: clamp(58px, 11vw, 124px);
   transform: translateX(-50%);
 }
-.il-train.il-hidden {
-  visibility: hidden;
-}
-/* 発車：ゆっくり動き出して加速し、次の駅の手前で減速して止まる（RouteBoard の RUN_MS と同じ長さ） */
-.il-train.il-running {
-  transition: left 1.8s cubic-bezier(0.55, 0, 0.35, 1);
+.il-animate .il-train {
+  transition: left 1.3s cubic-bezier(0.45, 0.05, 0.3, 1);
 }
 .il-train-svg {
   display: block;
@@ -283,153 +278,8 @@ body {
 .il-body { fill: #fff; }
 .il-stripe { fill: #2f9e63; stroke: none; }
 .il-twindow { fill: #bfe7ff; }
-.il-tdoor-frame { fill: #3b4458; }
-.il-tdoor-leaf {
-  fill: #e8eef6;
-  stroke-width: 2;
-  transform-box: fill-box;
-  transition: transform 0.4s ease;
-}
-.il-tdoor-l { transform-origin: left center; }
-.il-tdoor-r { transform-origin: right center; }
-/* 停車中はドアが開いている。発車前に閉まる */
-.il-tdoor-leaf {
-  transform: scaleX(0.3);
-}
-.il-doors-closed .il-tdoor-leaf {
-  transform: scaleX(1);
-}
-.il-lamp { fill: #ffe58a; stroke-width: 2; }
-
-.il-wheel circle { fill: #4a5468; }
-.il-wheel path { stroke: #c9d2e0; stroke-width: 2; stroke-linecap: round; }
-.il-wheel {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* 停車中：車体がわずかに上下に揺れる */
-.il-tbody {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-}
-.il-idle .il-tbody,
-.il-arriving .il-tbody,
-.il-closing .il-tbody {
-  animation: il-sway 2.4s ease-in-out infinite;
-}
-@keyframes il-sway {
-  50% { transform: translateY(-1px); }
-}
-
-/* 走行中：車輪が回り、車体がガタンゴトンと揺れる */
-.il-running .il-wheel {
-  animation: il-spin 0.35s linear infinite;
-}
-@keyframes il-spin {
-  to { transform: rotate(360deg); }
-}
-.il-running .il-tbody {
-  animation: il-rattle 0.5s steps(1, end) infinite;
-}
-@keyframes il-rattle {
-  0% { transform: translateY(0) rotate(0); }
-  20% { transform: translateY(-1.5px) rotate(-0.4deg); }
-  35% { transform: translateY(0) rotate(0); }
-  60% { transform: translateY(-1px) rotate(0.3deg); }
-  75% { transform: translateY(0) rotate(0); }
-}
-
-/* 走行中：電車の後ろの風の線 */
-.il-wind {
-  position: absolute;
-  right: 96%;
-  top: 22%;
-  width: 46%;
-  height: 60%;
-  pointer-events: none;
-}
-.il-wind span {
-  position: absolute;
-  right: 0;
-  height: 4px;
-  border-radius: 4px;
-  background: #fff;
-  box-shadow: 0 0 0 2px rgba(43, 58, 85, 0.7);
-  animation: il-wind 0.45s linear infinite;
-}
-.il-wind span:nth-child(1) { top: 10%; width: 70%; }
-.il-wind span:nth-child(2) { top: 45%; width: 100%; animation-delay: -0.15s; }
-.il-wind span:nth-child(3) { top: 80%; width: 55%; animation-delay: -0.3s; }
-@keyframes il-wind {
-  from { transform: translateX(0); opacity: 1; }
-  to { transform: translateX(-60%); opacity: 0; }
-}
-
-/* 不正解：左右に小さく震え、赤いランプが点滅 */
-.il-alert .il-train-shake {
-  animation: il-shake 0.45s ease-in-out 2;
-}
-@keyframes il-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-4px); }
-  40% { transform: translateX(4px); }
-  60% { transform: translateX(-3px); }
-  80% { transform: translateX(2px); }
-}
-.il-alert .il-lamp {
-  animation: il-lamp 0.3s steps(1, end) infinite;
-}
-@keyframes il-lamp {
-  0% { fill: #ff2b2b; filter: drop-shadow(0 0 4px #ff2b2b); }
-  50% { fill: #7a1c1c; filter: none; }
-}
-
-/* 到着：チェックマークがポンと出る */
-.il-check.il-pop {
-  animation: il-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-}
-@keyframes il-pop {
-  0% { transform: scale(0); }
-  100% { transform: scale(1); }
-}
-
-/* 全問クリア：紙吹雪 */
-.il-confetti {
-  position: absolute;
-  z-index: 4;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  pointer-events: none;
-}
-.il-confetti span {
-  position: absolute;
-  top: -12px;
-  left: 0;
-  width: 8px;
-  height: 5px;
-  border-radius: 1px;
-  opacity: 0;
-  animation-name: il-confetti;
-  animation-timing-function: cubic-bezier(0.25, 0.6, 0.5, 1);
-  animation-fill-mode: forwards;
-}
-.il-confetti span.il-round {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-@keyframes il-confetti {
-  0% { opacity: 1; transform: translate(var(--x0), 0) rotate(0); }
-  85% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--x), 190px) rotate(var(--r)); }
-}
-
-/* 到着の札 */
-.il-tag-arrived {
-  background: #fff2b8;
-}
+.il-tdoor { fill: #e8eef6; }
+.il-wheel { fill: #4a5468; }
 
 /* 駅名の看板 */
 .il-signs {
@@ -750,27 +600,12 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* 動きを抑える：電車は瞬時に移動し、揺れ・回転・風・紙吹雪・ポンは出さない */
-  .il-train.il-running,
-  .il-tdoor-leaf {
+  .il-animate .il-train {
     transition: none;
   }
   .il-cloud,
   .il-mark,
-  .il-tbody,
-  .il-wheel,
-  .il-train-shake,
-  .il-check.il-pop,
   .term-led-connecting {
-    animation: none !important;
-  }
-  .il-wind,
-  .il-confetti {
-    display: none;
-  }
-  /* 不正解のランプは点滅させず、赤く点灯するだけ */
-  .il-alert .il-lamp {
     animation: none;
-    fill: #ff2b2b;
   }
 }
