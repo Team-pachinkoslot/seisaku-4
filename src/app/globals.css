@@ -57,121 +57,159 @@ body {
   border-radius: 8px;
 }
 
-/* ---------- 進捗：電光掲示板 ---------- */
+/* ---------- 進捗：案内板＋電光掲示板 ---------- */
 .rb {
-  position: relative;
   overflow: hidden;
-  background: #000;
-  border: 4px solid #1d1f22;
+  background: #2e3135; /* 掲示板の筐体 */
+  border: 3px solid #1f2124;
   border-radius: 8px;
-  padding: 10px 20px 10px;
-  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.9);
-  font-family: "MS Gothic", "Osaka-Mono", ui-monospace, monospace;
 }
 
-/* LEDドットの網目（点灯部分を粒々に見せる） */
-.rb-dots {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background-image: radial-gradient(circle, transparent 0.9px, rgba(0, 0, 0, 0.6) 1.3px);
-  background-size: 3px 3px;
-}
-
-.rb-head {
+/* 1. 案内板（灰色の帯・白文字） */
+.rb-sign {
   display: flex;
-  align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-
-.rb-status {
-  min-width: 6.5em;
-  font-size: 46px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  color: var(--led-green);
-  text-shadow: 0 0 6px rgba(166, 255, 46, 0.75), 0 0 14px rgba(166, 255, 46, 0.35);
-}
-
-.rb-info {
-  display: flex;
+  align-items: stretch;
   gap: 18px;
-  flex-wrap: wrap;
+  padding: 6px 16px 0;
+  color: #fff;
+  background: linear-gradient(#64686d, #575b60);
+  border-bottom: 2px solid #1f2124;
+}
+.rb-sign-line,
+.rb-sign-dest {
+  padding-bottom: 6px;
+  line-height: 1.2;
+  min-width: 0;
+}
+.rb-sign-ja {
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--led-orange);
-  text-shadow: 0 0 6px rgba(255, 140, 26, 0.7);
+  letter-spacing: 0.04em;
+}
+.rb-sign-sub {
+  font-size: 14px;
+  font-weight: 400;
+}
+.rb-sign-en {
+  font-size: 11px;
+  color: #e4e6e8;
+  letter-spacing: 0.03em;
+}
+.rb-sign-color {
+  flex: none;
+  width: 30px;
+  min-height: 46px;
+  padding-top: 4px;
+  display: flex;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #222;
+  background: #f6d400;
 }
 
 .rb-tools {
-  position: relative;
-  z-index: 3; /* 網目より手前（押せるように） */
   margin-left: auto;
+  padding-bottom: 6px;
   display: flex;
   align-items: center;
   gap: 10px;
 }
-
 .rb-time {
-  font-size: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 2px 10px;
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--led-orange);
-  letter-spacing: 0.1em;
+  color: #ffc04d;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
 }
-
+.rb-time-label {
+  font-family: system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 400;
+  color: #ddd;
+}
 .rb-reset {
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: #ddd;
-  background: #1c1f24;
-  border: 1px solid #555;
+  color: #fff;
+  background: #2a2d31;
+  border: 1px solid #8a8e93;
   border-radius: 4px;
-  padding: 5px 10px;
+  padding: 6px 12px;
   cursor: pointer;
 }
 .rb-reset:hover {
-  background: #2a2e35;
+  background: #3a3e43;
 }
 
-/* 路線図 */
+/* 2. 電光掲示板（黒い横長の枠）。消灯LEDの粒を背景に敷く */
+.rb-led {
+  position: relative;
+  margin: 8px 10px 10px;
+  padding: 8px 18px 6px;
+  border: 2px solid #111;
+  background-color: #050505;
+  background-image: radial-gradient(circle, #1c1c1c 0.9px, transparent 1.2px);
+  background-size: 3px 3px;
+  font-family: "MS Gothic", "Osaka-Mono", ui-monospace, monospace;
+}
+
+/* 点灯部分を粒々に見せる網目（最前面） */
+.rb-dots {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image: radial-gradient(circle, transparent 0.8px, rgba(0, 0, 0, 0.55) 1.2px);
+  background-size: 3px 3px;
+}
+
+.rb-status {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: var(--led-green);
+  text-shadow: 0 0 6px rgba(166, 255, 46, 0.8), 0 0 14px rgba(166, 255, 46, 0.35);
+}
+
 .rb-route {
   position: relative;
   display: grid;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
-/* 行の高さ：▼(16px) + 電車(26px) + 駅枠(24px) + 駅名 */
+/* 行の高さ：▼(16px) + 電車(22px) + 駅枠(18px) + 駅名 */
 .rb-rail {
   position: absolute;
-  top: 51px; /* 16 + 26 + 24/2 - 3 */
+  top: 44px; /* 16 + 22 + 18/2 - 3 */
   height: 6px;
-  background: var(--led-green-dim);
-}
-.rb-rail-done {
-  height: 100%;
   background: var(--led-green);
   box-shadow: 0 0 8px rgba(166, 255, 46, 0.6);
-  transition: width 0.8s ease;
 }
 
 .rb-train {
   position: absolute;
-  top: 19px;
-  z-index: 1;
+  top: 18px;
+  z-index: 2;
   transform: translateX(-50%);
-  transition: left 0.8s ease;
+}
+.rb-animate .rb-train {
+  transition: left 0.9s ease-in-out;
 }
 .rb-train-svg {
   display: block;
-  width: 54px;
-  height: 21px;
+  width: 50px;
+  height: 17px;
   fill: var(--led-orange);
-  filter: drop-shadow(0 0 4px rgba(255, 140, 26, 0.8));
+  filter: drop-shadow(0 0 5px rgba(255, 140, 26, 0.85));
 }
 
 .rb-st {
@@ -183,87 +221,57 @@ body {
 
 .rb-mark {
   height: 16px;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 16px;
   color: var(--led-red);
-  text-shadow: 0 0 6px rgba(255, 52, 52, 0.8);
+  text-shadow: 0 0 6px rgba(255, 52, 52, 0.9);
 }
 
 .rb-box {
   position: relative;
   z-index: 1;
-  margin-top: 26px;
-  width: 46px;
-  height: 24px;
+  margin-top: 22px;
+  width: 44px;
+  height: 18px;
   border: 3px solid var(--led-green);
-  background: #000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.rb-box-in {
-  width: 24px;
-  height: 8px;
+  background: #050505; /* 中は黒 */
+  box-shadow: 0 0 7px rgba(166, 255, 46, 0.6);
 }
 
 .rb-label {
-  margin-top: 6px;
+  margin-top: 4px;
   max-width: 100%;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   text-align: center;
   color: var(--led-green);
+  text-shadow: 0 0 4px rgba(166, 255, 46, 0.6);
   overflow-wrap: anywhere;
 }
-.rb-num {
-  margin-right: 4px;
-  opacity: 0.75;
-}
 
-/* 未クリア：暗い枠 */
-.rb-todo .rb-box {
-  border-color: var(--led-green-dim);
-}
-.rb-todo .rb-label {
-  color: rgba(166, 255, 46, 0.45);
-}
-
-/* 現在地：オレンジ枠＋点滅 */
-.rb-current .rb-box {
-  border-color: var(--led-orange);
-  box-shadow: 0 0 10px rgba(255, 140, 26, 0.7);
-}
-.rb-current .rb-box-in {
-  background: var(--led-orange);
-  animation: rb-blink 1s steps(2, start) infinite;
-}
+/* 現在の駅：駅名をオレンジで */
 .rb-current .rb-label {
   color: var(--led-orange);
+  text-shadow: 0 0 5px rgba(255, 140, 26, 0.7);
+}
+/* まだ着いていない駅：少し暗く */
+.rb-todo .rb-box,
+.rb-todo .rb-label {
+  opacity: 0.6;
 }
 
-/* クリア済み：塗りつぶし */
-.rb-done .rb-box {
-  background: var(--led-green);
-  box-shadow: 0 0 8px rgba(166, 255, 46, 0.6);
-}
-
-/* ゴール駅：赤 */
+/* 終着駅：赤 */
 .rb-goal .rb-box {
   border-color: var(--led-red);
-  box-shadow: 0 0 10px rgba(255, 52, 52, 0.6);
+  box-shadow: 0 0 8px rgba(255, 52, 52, 0.7);
 }
 .rb-goal .rb-label {
   color: var(--led-red);
+  text-shadow: 0 0 5px rgba(255, 52, 52, 0.7);
 }
-.rb-goal.rb-todo .rb-box {
-  border-color: rgba(255, 52, 52, 0.6);
-  box-shadow: none;
-}
-.rb-goal.rb-current .rb-box-in {
-  background: var(--led-red);
-}
-.rb-goal.rb-done .rb-box {
-  background: var(--led-red);
+.rb-goal.rb-todo .rb-box,
+.rb-goal.rb-todo .rb-label {
+  opacity: 1;
 }
 
 @keyframes rb-blink {
@@ -536,38 +544,39 @@ body {
     padding: 8px;
     gap: 8px;
   }
-  .rb {
-    padding: 8px 10px;
+  .rb-sign {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 6px 10px 0;
   }
-  .rb-head {
-    gap: 10px;
+  .rb-sign-ja {
+    font-size: 15px;
+  }
+  .rb-sign-en {
+    display: none;
+  }
+  .rb-sign-color {
+    min-height: 36px;
+  }
+  .rb-led {
+    margin: 6px;
+    padding: 6px 8px;
   }
   .rb-status {
-    min-width: 0;
-    font-size: 32px;
-  }
-  .rb-info {
-    font-size: 14px;
-    gap: 10px;
+    font-size: 26px;
   }
   .rb-box {
-    width: 34px;
+    width: 30px;
   }
   .rb-label {
-    font-size: 11px;
-  }
-  .rb-num {
-    display: block;
-    margin: 0;
+    font-size: 10px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-train,
-  .rb-rail-done {
+  .rb-animate .rb-train {
     transition: none;
   }
-  .rb-current .rb-box-in,
   .term-led-connecting {
     animation: none;
   }
