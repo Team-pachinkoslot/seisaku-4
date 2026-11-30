@@ -3,7 +3,10 @@
    ========================================================= */
 
 :root {
-  --il-line: #2b3a55;       /* イラストの輪郭線 */
+  --led-green: #a6ff2e;      /* 路線・状態表示（黄緑） */
+  --led-green-dim: rgba(166, 255, 46, 0.35);
+  --led-orange: #ff8c1a;     /* 電車・現在地 */
+  --led-red: #ff3434;        /* ゴール駅 */
   --page-bg: #0a0c10;
   --panel-bg: #12161d;
   --panel-border: #2a313c;
@@ -54,270 +57,152 @@ body {
   border-radius: 8px;
 }
 
-/* ---------- 進捗：イラスト風の路線図 ---------- */
-.il {
-  position: relative;
-  height: 200px;
+/* ---------- 進捗：電光掲示板 ---------- */
+.rb {
   overflow: hidden;
-  border: 3px solid var(--il-line);
-  border-radius: 16px;
-  background: #9edcf8; /* 空 */
-  color: var(--il-line);
-  font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+  background: #2e3135; /* 掲示板の筐体 */
+  border: 3px solid #1f2124;
+  border-radius: 8px;
 }
 
-/* 雲 */
-.il-cloud {
+/* 電光掲示板（黒い横長の枠）。消灯LEDの粒を背景に敷く */
+.rb-led {
+  position: relative;
+  margin: 8px;
+  padding: 8px 18px 6px;
+  border: 2px solid #111;
+  background-color: #050505;
+  background-image: radial-gradient(circle, #1c1c1c 0.9px, transparent 1.2px);
+  background-size: 3px 3px;
+  font-family: "MS Gothic", "Osaka-Mono", ui-monospace, monospace;
+}
+
+/* 点灯部分を粒々に見せる網目（最前面） */
+.rb-dots {
   position: absolute;
-  z-index: 0;
-  fill: #fff;
-  stroke: var(--il-line);
-  stroke-width: 3;
-  stroke-linejoin: round;
-  animation: il-drift 9s ease-in-out infinite alternate;
-}
-.il-cloud-1 { top: 16px; left: 18%; width: 92px; }
-.il-cloud-2 { top: 40px; left: 52%; width: 66px; animation-delay: -3s; }
-.il-cloud-3 { top: 10px; left: 78%; width: 104px; animation-delay: -6s; }
-
-@keyframes il-drift {
-  from { transform: translateX(-10px); }
-  to { transform: translateX(10px); }
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image: radial-gradient(circle, transparent 0.8px, rgba(0, 0, 0, 0.55) 1.2px);
+  background-size: 3px 3px;
 }
 
-/* 遠くの街並み */
-.il-city {
-  position: absolute;
-  z-index: 0;
-  left: 0;
-  bottom: 72px;
-  width: 100%;
-  height: 56px;
-  fill: #cde4f3;
+.rb-status {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: var(--led-green);
+  text-shadow: 0 0 6px rgba(166, 255, 46, 0.8), 0 0 14px rgba(166, 255, 46, 0.35);
 }
 
-/* 地面 */
-.il-ground {
-  position: absolute;
-  z-index: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 72px;
-  background: #86d26f;
-  border-top: 3px solid var(--il-line);
-  box-shadow: inset 0 6px 0 #a3e08d;
-}
-
-/* 左上の札（現在の駅） */
-.il-tag {
-  position: absolute;
-  z-index: 5;
-  top: 10px;
-  left: 12px;
-  padding: 3px 14px;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  background: #fff;
-  border: 3px solid var(--il-line);
-  border-radius: 12px;
-  box-shadow: 0 3px 0 var(--il-line);
-}
-
-/* 右上：最初から */
-.il-reset {
-  position: absolute;
-  z-index: 5;
-  top: 12px;
-  right: 12px;
-  padding: 5px 14px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--il-line);
-  background: #fff;
-  border: 3px solid var(--il-line);
-  border-radius: 999px;
-  box-shadow: 0 3px 0 var(--il-line);
-  cursor: pointer;
-}
-.il-reset:hover {
-  background: #fff6d6;
-}
-.il-reset:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--il-line);
-}
-
-/* 駅・看板の並び（5等分） */
-.il-row {
-  position: absolute;
-  left: 0;
-  right: 0;
+.rb-route {
+  position: relative;
   display: grid;
+  margin-top: 2px;
 }
-.il-col {
+
+/* 行の高さ：▼(16px) + 電車(22px) + 駅枠(18px) + 駅名 */
+.rb-rail {
+  position: absolute;
+  top: 44px; /* 16 + 22 + 18/2 - 3 */
+  height: 6px;
+  background: var(--led-green);
+  box-shadow: 0 0 8px rgba(166, 255, 46, 0.6);
+}
+
+.rb-train {
+  position: absolute;
+  top: 18px;
+  z-index: 2;
+  transform: translateX(-50%);
+}
+.rb-animate .rb-train {
+  transition: left 0.9s ease-in-out;
+}
+.rb-train-svg {
+  display: block;
+  width: 50px;
+  height: 17px;
+  fill: var(--led-orange);
+  filter: drop-shadow(0 0 5px rgba(255, 140, 26, 0.85));
+}
+
+.rb-st {
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
   min-width: 0;
 }
 
-/* 駅舎 */
-.il-houses {
-  z-index: 1;
-  bottom: 60px;
+.rb-mark {
+  height: 16px;
+  font-size: 14px;
+  line-height: 16px;
+  color: var(--led-red);
+  text-shadow: 0 0 6px rgba(255, 52, 52, 0.9);
 }
-.il-house {
+
+.rb-box {
   position: relative;
-  width: clamp(46px, 8vw, 92px);
-}
-.il-goal .il-house {
-  width: clamp(62px, 11vw, 126px);
-}
-.il-house-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  stroke: var(--il-line);
-  stroke-width: 3;
-  stroke-linejoin: round;
-}
-.il-platform { fill: #e6dfcf; }
-.il-wall { fill: #fff7e6; }
-.il-window { fill: #bfe7ff; }
-.il-door { fill: #a8744a; }
-.il-roof { fill: #4f8fe0; }
-.il-roof-red { fill: #e5484d; }
-.il-clock,
-.il-clock-board { fill: #fff; }
-
-/* 終着駅の▼ */
-.il-mark {
-  position: absolute;
-  top: -24px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 20px;
-  line-height: 1;
-  color: #e5484d;
-  animation: il-bounce 1s ease-in-out infinite;
-}
-@keyframes il-bounce {
-  50% { transform: translate(-50%, -5px); }
-}
-
-/* クリア済みの緑のチェック */
-.il-check {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: clamp(18px, 3vw, 26px);
-  height: auto;
-}
-.il-check circle {
-  fill: #2fb36b;
-  stroke: var(--il-line);
-  stroke-width: 2.5;
-}
-.il-check path {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* 線路：奥のレール・枕木・手前のレール */
-.il-track {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  right: 0;
-  bottom: 46px;
+  z-index: 1;
+  margin-top: 22px;
+  width: 44px;
   height: 18px;
-  background:
-    linear-gradient(#b8c0cc, #b8c0cc) 0 0 / 100% 4px no-repeat,
-    repeating-linear-gradient(90deg, #a0683a 0 10px, transparent 10px 26px) 0 4px / 100% 11px no-repeat;
-}
-.il-track::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 8px;
-  height: 7px;
-  background: #8893a6;
-  border-top: 2px solid var(--il-line);
-  border-bottom: 2px solid var(--il-line);
+  border: 3px solid var(--led-green);
+  background: #050505; /* 中は黒 */
+  box-shadow: 0 0 7px rgba(166, 255, 46, 0.6);
 }
 
-/* 電車 */
-.il-train {
-  position: absolute;
-  z-index: 3;
-  bottom: 53px;
-  width: clamp(58px, 11vw, 124px);
-  transform: translateX(-50%);
-}
-.il-animate .il-train {
-  transition: left 1.3s cubic-bezier(0.45, 0.05, 0.3, 1);
-}
-.il-train-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  stroke: var(--il-line);
-  stroke-width: 3;
-  stroke-linejoin: round;
-}
-.il-panto { fill: none; }
-.il-body { fill: #fff; }
-.il-stripe { fill: #2f9e63; stroke: none; }
-.il-twindow { fill: #bfe7ff; }
-.il-tdoor { fill: #e8eef6; }
-.il-wheel { fill: #4a5468; }
-
-/* 駅名の看板 */
-.il-signs {
-  z-index: 2;
-  bottom: 10px;
-}
-.il-sign {
-  max-width: 96%;
-  padding: 2px 8px;
+.rb-label {
+  margin-top: 4px;
+  max-width: 100%;
   font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-  background: #fff;
-  border: 2.5px solid var(--il-line);
-  border-radius: 8px;
-}
-.il-sign-current {
-  border-color: #ff8c1a;
-  box-shadow: 0 0 0 2px #ffd29a;
-}
-.il-sign-goal {
-  color: #c62f35;
+  font-weight: 700;
+  text-align: center;
+  color: var(--led-green);
+  text-shadow: 0 0 4px rgba(166, 255, 46, 0.6);
+  overflow-wrap: anywhere;
 }
 
-.il-sr {
+/* 現在の駅：駅名をオレンジで */
+.rb-current .rb-label {
+  color: var(--led-orange);
+  text-shadow: 0 0 5px rgba(255, 140, 26, 0.7);
+}
+/* まだ着いていない駅：少し暗く */
+.rb-todo .rb-box,
+.rb-todo .rb-label {
+  opacity: 0.6;
+}
+
+/* 終着駅：赤 */
+.rb-goal .rb-box {
+  border-color: var(--led-red);
+  box-shadow: 0 0 8px rgba(255, 52, 52, 0.7);
+}
+.rb-goal .rb-label {
+  color: var(--led-red);
+  text-shadow: 0 0 5px rgba(255, 52, 52, 0.7);
+}
+.rb-goal.rb-todo .rb-box,
+.rb-goal.rb-todo .rb-label {
+  opacity: 1;
+}
+
+@keyframes rb-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.rb-sr {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-/* ターミナルの接続ランプで使う点滅 */
-@keyframes rb-blink {
-  to {
-    visibility: hidden;
-  }
 }
 
 /* ---------- 問題と答え ---------- */
@@ -575,36 +460,25 @@ body {
     padding: 8px;
     gap: 8px;
   }
-  .il {
-    height: 176px;
+  .rb-led {
+    margin: 6px;
+    padding: 6px 8px;
   }
-  .il-tag {
-    top: 8px;
-    left: 8px;
-    padding: 2px 10px;
-    font-size: 17px;
+  .rb-status {
+    font-size: 26px;
   }
-  .il-reset {
-    top: 8px;
-    right: 8px;
-    padding: 3px 10px;
-    font-size: 11px;
+  .rb-box {
+    width: 30px;
   }
-  .il-sign {
-    padding: 1px 3px;
+  .rb-label {
     font-size: 10px;
-    line-height: 1.15;
-    text-align: center;
-    white-space: normal;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .il-animate .il-train {
+  .rb-animate .rb-train {
     transition: none;
   }
-  .il-cloud,
-  .il-mark,
   .term-led-connecting {
     animation: none;
   }
