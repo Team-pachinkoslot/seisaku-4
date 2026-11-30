@@ -1,6 +1,6 @@
 FROM kalilinux/kali-rolling
 
-# 必要な最小限のパッケージだけ確認・追加（Kaliの最小イメージは既に超軽量です）
+# 必要な最小限のパッケージだけ確認・追加
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
     coreutils \
@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN useradd -m -s /bin/bash player
 
 # 鉄道ミッション用ディレクトリの作成
-RUN mkdir -p /railway/station{1..5}
+RUN mkdir -p /railway/station1 /railway/station2 /railway/station3 /railway/station4 /railway/station5
 
 # 第1駅：パスコード確認
 RUN echo "TRAIN-01" > /railway/station1/passcode.txt

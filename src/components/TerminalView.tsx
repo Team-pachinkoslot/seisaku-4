@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 
-export default function TerminalView() {
+type TerminalViewProps = {
+  onWsReady?: (ws: WebSocket) => void;
+  onStation5Result?: (cleared: boolean) => void;
+};
+
+export default function TerminalView({ onWsReady, onStation5Result }: TerminalViewProps) {
   const terminalRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
 
@@ -30,15 +35,28 @@ export default function TerminalView() {
     const wsUrl = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080";
     const ws = new WebSocket(wsUrl);
 
+    if (onWsReady) {
+      onWsReady(ws);
+    }
+
     ws.onopen = () => {
       setStatus("connected");
-      term.writeln("\x1b[32m[SYSTEM] 鉄道制御サーバーへの接続に成功しました。\x1b[0m");
-      term.writeln("まずは ls や cat /etc/railway/signal.conf を実行してください。\r\n");
+      term.writeln("\x1b[32m[SYSTEM] 鉄道セキュリティ制御システム(Kali Linux)に接続しました。\x1b[0m");
+      term.writeln("左下のミッションを確認し、コマンドを入力してください。\r\n");
       ws.send("\n");
     };
 
     ws.onmessage = (event) => {
-      term.write(event.data);
+      try {
+        const parsed = JSON.parse(event.data);
+        if (parsed.type === "terminal") {
+          term.write(parsed.data);
+        } else if (parsed.type === "station5_result" && onStation5Result) {
+          onStation5Result(parsed.cleared);
+        }
+      } catch {
+        term.write(event.data);
+      }
     };
 
     ws.onclose = () => {
@@ -48,7 +66,7 @@ export default function TerminalView() {
 
     ws.onerror = () => {
       setStatus("disconnected");
-      term.writeln("\r\n\x1b[31m[ERROR] 接続エラー: Kali Linuxのサーバーが起動しているか確認してください。\x1b[0m");
+      term.writeln("\r\n\x1b[31m[ERROR] 接続エラー: バックエンド(node server.js)が起動しているか確認してください。\x1b[0m");
     };
 
     term.onData((data) => {
@@ -70,7 +88,7 @@ export default function TerminalView() {
   return (
     <div className="flex flex-col h-full bg-slate-900 rounded-lg overflow-hidden border border-slate-700">
       <div className="flex items-center justify-between px-4 py-2 bg-slate-800 border-b border-slate-700 text-xs text-slate-300">
-        <span>Railway Control Terminal (SSH/Docker)</span>
+        <span>Railway Security Terminal (Kali Linux)</span>
         <span className="flex items-center gap-2">
           <span
             className={`w-2.5 h-2.5 rounded-full ${
@@ -81,10 +99,10 @@ export default function TerminalView() {
                 : "bg-rose-500"
             }`}
           />
-          {status === "connected" ? "接続中" : status === "connecting" ? "接続試行中..." : "切断"}
+          {status === "connected" ? "接続中" : status === "connecting" ? "接続待機中..." : "切断"}
         </span>
       </div>
-      <div ref={terminalRef} className="flex-1 p-2 min-h-[400px]" />
+      <div ref={terminalRef} className="flex-1 p-2 min-h-[380px]" />
     </div>
   );
 }
