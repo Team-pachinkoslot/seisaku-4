@@ -97,6 +97,11 @@ export default function Home() {
     sessionStorage.setItem(PROGRESS_KEY, JSON.stringify({ currentStep, isCleared }));
   }, [restored, currentStep, isCleared]);
 
+  const handleReset = () => {
+    sessionStorage.removeItem(PROGRESS_KEY);
+    window.location.reload();
+  };
+
   const handleInputSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (inputValue.trim() === currentStation.answer) {
@@ -133,8 +138,8 @@ export default function Home() {
 
   return (
     <main className="app">
-      {/* 上段：進捗（電光掲示板風の路線図） */}
-      <RouteBoard stations={STATIONS} currentStep={currentStep} isCleared={isCleared} />
+      {/* 上段：進捗（イラスト風の路線図） */}
+      <RouteBoard stations={STATIONS} currentStep={currentStep} isCleared={isCleared} onReset={handleReset} />
 
       {/* 下段：左＝問題と答え ／ 右＝ターミナル */}
       <div className="app-bottom">
