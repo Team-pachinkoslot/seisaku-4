@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Terminal } from "xterm";
 import { FitAddon } from "xterm-addon-fit";
 // @ts-ignore
@@ -14,6 +14,7 @@ interface TerminalViewProps {
 
 export default function TerminalView({ token, onWsReady, onStation5Result }: TerminalViewProps) {
   const terminalRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
 
   useEffect(() => {
     if (!terminalRef.current || !token) return;
@@ -32,6 +33,10 @@ export default function TerminalView({ token, onWsReady, onStation5Result }: Ter
       } catch (e) {}
     };
 
+    // パネルの大きさが変わったときもターミナルを合わせ直す
+    const resizeObserver = new ResizeObserver(() => safeFit());
+    resizeObserver.observe(terminalRef.current);
+
     const startTimer = setTimeout(() => {
       if (isDisposed || !terminalRef.current) return;
 
@@ -39,7 +44,7 @@ export default function TerminalView({ token, onWsReady, onStation5Result }: Ter
         cursorBlink: true,
         fontSize: 14,
         fontFamily: "Consolas, 'Courier New', monospace",
-        theme: { background: "#090d16", foreground: "#e2e8f0" },
+        theme: { background: "#06090d", foreground: "#7dd3fc" },
       });
 
       fitAddon = new FitAddon();
@@ -48,9 +53,22 @@ export default function TerminalView({ token, onWsReady, onStation5Result }: Ter
 
       setTimeout(safeFit, 50);
 
+      setStatus("connecting");
       const wsUrl = process.env.NEXT_PUBLIC_WS_URL || `ws://localhost:8081?token=${token}`;
       ws = new WebSocket(wsUrl);
       onWsReady(ws);
+
+      ws.onopen = () => {
+        if (!isDisposed) setStatus("connected");
+      };
+
+      ws.onclose = () => {
+        if (!isDisposed) setStatus("disconnected");
+      };
+
+      ws.onerror = () => {
+        if (!isDisposed) setStatus("disconnected");
+      };
 
       ws.onmessage = (event) => {
         const data = event.data;
@@ -79,18 +97,24 @@ export default function TerminalView({ token, onWsReady, onStation5Result }: Ter
       isDisposed = true;
       clearTimeout(startTimer);
       window.removeEventListener("resize", safeFit);
+      resizeObserver.disconnect();
       try { ws?.close(); } catch (e) {}
       try { term?.dispose(); } catch (e) {}
     };
   }, [token]);
 
   return (
-    <div className="bg-[#090d16] border border-slate-700 rounded-xl overflow-hidden shadow-xl">
-      <div className="bg-slate-800 px-4 py-2 text-xs font-mono text-slate-300 flex items-center justify-between border-b border-slate-700">
+    <div className="panel term">
+      <div className="term-bar">
         <span>root@kali-railway:~ (Dedicated Container)</span>
-        <span className="text-emerald-400">● AUTO-SAVE ON</span>
+        <span className="term-status">
+          <span className={`term-led term-led-${status}`} />
+          {status === "connected" ? "接続中" : status === "connecting" ? "接続待機中..." : "切断"}
+        </span>
       </div>
-      <div ref={terminalRef} className="h-[360px] w-full p-2" />
+      <div className="term-body">
+        <div ref={terminalRef} className="term-xterm" />
+      </div>
     </div>
   );
 }

@@ -1,10 +1,11 @@
 // @ts-ignore
 import "@xterm/xterm/css/xterm.css";
+import "./globals.css";
 import React from 'react';
 
 export const metadata = {
-  title: 'My Next.js Vercel App',
-  description: 'Deployed easily on Vercel',
+  title: 'サイバー防衛線 - 鉄道セキュリティ演習',
+  description: '鉄道制御システムを題材にした教育用CTF演習',
 };
 
 export default function RootLayout({
@@ -14,7 +15,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ja">
-      <body style={{ fontFamily: 'system-ui, sans-serif', margin: 0, padding: 0, backgroundColor: '#09090b', color: '#ededed' }}>
+      <body>
         {children}
       </body>
     </html>
