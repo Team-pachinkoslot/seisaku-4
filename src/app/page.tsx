@@ -213,6 +213,7 @@ export default function Home() {
 
         <section className="terminal-area">
           <TerminalView
+            token="test-token"
             onWsReady={(ws) => {
               wsRef.current = ws;
             }}

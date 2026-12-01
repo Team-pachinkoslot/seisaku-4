@@ -1,98 +1,112 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Terminal } from "@xterm/xterm";
-import { FitAddon } from "@xterm/addon-fit";
+import { Terminal } from "xterm";
+import { FitAddon } from "xterm-addon-fit";
+// @ts-ignore
+import "xterm/css/xterm.css";
 
-type TerminalViewProps = {
-  onWsReady?: (ws: WebSocket) => void;
-  onStation5Result?: (cleared: boolean) => void;
-};
+interface TerminalViewProps {
+  token: string;
+  onWsReady: (ws: WebSocket) => void;
+  onStation5Result: (cleared: boolean) => void;
+}
 
-export default function TerminalView({ onWsReady, onStation5Result }: TerminalViewProps) {
+export default function TerminalView({ token, onWsReady, onStation5Result }: TerminalViewProps) {
   const terminalRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
 
   useEffect(() => {
-    if (!terminalRef.current) return;
+    if (!terminalRef.current || !token) return;
 
-    const term = new Terminal({
-      cursorBlink: true,
-      convertEol: true,
-      theme: {
-        background: "#06090d",
-        foreground: "#7dd3fc",
-      },
-      fontFamily: "monospace",
-      fontSize: 14,
-    });
+    let isDisposed = false;
+    let term: Terminal | null = null;
+    let fitAddon: FitAddon | null = null;
+    let ws: WebSocket | null = null;
 
-    const fitAddon = new FitAddon();
-    term.loadAddon(fitAddon);
-    term.open(terminalRef.current);
-    fitAddon.fit();
-
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080";
-    const ws = new WebSocket(wsUrl);
-
-    if (onWsReady) {
-      onWsReady(ws);
-    }
-
-    ws.onopen = () => {
-      setStatus("connected");
-      term.writeln("\x1b[32m[SYSTEM] 鉄道セキュリティ制御システム(Kali Linux)に接続しました。\x1b[0m");
-      term.writeln("左下のミッションを確認し、コマンドを入力してください。\r\n");
-      ws.send("\n");
-    };
-
-    ws.onmessage = (event) => {
+    const safeFit = () => {
+      if (isDisposed || !terminalRef.current || !fitAddon || !term) return;
       try {
-        const parsed = JSON.parse(event.data);
-        if (parsed.type === "terminal") {
-          term.write(parsed.data);
-        } else if (parsed.type === "station5_result" && onStation5Result) {
-          onStation5Result(parsed.cleared);
+        if (terminalRef.current.offsetWidth > 0 && terminalRef.current.offsetHeight > 0) {
+          fitAddon.fit();
         }
-      } catch {
-        term.write(event.data);
-      }
+      } catch (e) {}
     };
 
-    ws.onclose = () => {
-      setStatus("disconnected");
-      term.writeln("\r\n\x1b[31m[SYSTEM] サーバーとの接続が切断されました。\x1b[0m");
-    };
-
-    ws.onerror = () => {
-      setStatus("disconnected");
-      term.writeln("\r\n\x1b[31m[ERROR] 接続エラー: バックエンド(node server.js)が起動しているか確認してください。\x1b[0m");
-    };
-
-    term.onData((data) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(data);
-      }
-    });
-
-    const handleResize = () => fitAddon.fit();
-    window.addEventListener("resize", handleResize);
     // パネルの大きさが変わったときもターミナルを合わせ直す
-    const resizeObserver = new ResizeObserver(() => fitAddon.fit());
+    const resizeObserver = new ResizeObserver(() => safeFit());
     resizeObserver.observe(terminalRef.current);
 
+    const startTimer = setTimeout(() => {
+      if (isDisposed || !terminalRef.current) return;
+
+      term = new Terminal({
+        cursorBlink: true,
+        fontSize: 14,
+        fontFamily: "Consolas, 'Courier New', monospace",
+        theme: { background: "#06090d", foreground: "#7dd3fc" },
+      });
+
+      fitAddon = new FitAddon();
+      term.loadAddon(fitAddon);
+      term.open(terminalRef.current);
+
+      setTimeout(safeFit, 50);
+
+      setStatus("connecting");
+      const wsUrl = process.env.NEXT_PUBLIC_WS_URL || `ws://localhost:8081?token=${token}`;
+      ws = new WebSocket(wsUrl);
+      onWsReady(ws);
+
+      ws.onopen = () => {
+        if (!isDisposed) setStatus("connected");
+      };
+
+      ws.onclose = () => {
+        if (!isDisposed) setStatus("disconnected");
+      };
+
+      ws.onerror = () => {
+        if (!isDisposed) setStatus("disconnected");
+      };
+
+      ws.onmessage = (event) => {
+        const data = event.data;
+        if (typeof data === "string" && data.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed.type === "station5_result") {
+              onStation5Result(parsed.cleared);
+              return;
+            }
+          } catch (e) {}
+        }
+        term?.write(data);
+      };
+
+      term.onData((data) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(data);
+        }
+      });
+    }, 100);
+
+    window.addEventListener("resize", safeFit);
+
     return () => {
-      window.removeEventListener("resize", handleResize);
+      isDisposed = true;
+      clearTimeout(startTimer);
+      window.removeEventListener("resize", safeFit);
       resizeObserver.disconnect();
-      ws.close();
-      term.dispose();
+      try { ws?.close(); } catch (e) {}
+      try { term?.dispose(); } catch (e) {}
     };
-  }, []);
+  }, [token]);
 
   return (
     <div className="panel term">
       <div className="term-bar">
-        <span>Railway Security Terminal (Kali Linux)</span>
+        <span>root@kali-railway:~ (Dedicated Container)</span>
         <span className="term-status">
           <span className={`term-led term-led-${status}`} />
           {status === "connected" ? "接続中" : status === "connecting" ? "接続待機中..." : "切断"}
