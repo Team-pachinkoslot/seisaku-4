@@ -46,7 +46,7 @@ body {
 
 .app-bottom {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); /* ターミナルを広めに */
   gap: 12px;
   min-height: 340px;
 }
@@ -68,8 +68,8 @@ body {
 /* 電光掲示板（黒い横長の枠）。消灯LEDの粒を背景に敷く */
 .rb-led {
   position: relative;
-  margin: 8px;
-  padding: 8px 18px 6px;
+  margin: 6px;
+  padding: 6px 18px 4px;
   border: 2px solid #111;
   background-color: #050505;
   background-image: radial-gradient(circle, #1c1c1c 0.9px, transparent 1.2px);
@@ -88,7 +88,7 @@ body {
 }
 
 .rb-status {
-  font-size: 34px;
+  font-size: 26px;
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: 0.06em;
@@ -450,7 +450,7 @@ body {
     overflow: visible;
   }
   .terminal-area {
-    height: 60vh;
+    height: 75vh;
     min-height: 360px;
   }
 }
@@ -465,7 +465,7 @@ body {
     padding: 6px 8px;
   }
   .rb-status {
-    font-size: 26px;
+    font-size: 22px;
   }
   .rb-box {
     width: 30px;
