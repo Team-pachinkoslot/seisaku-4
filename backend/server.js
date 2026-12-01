@@ -303,7 +303,7 @@ wss.on("connection", async (ws, req) => {
   }
 });
 
-const PORT = 8080;
+const PORT = 8081;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`==================================================`);
   console.log(` 鉄道サイバー防衛 バックエンドサーバー起動 (Port: ${PORT})`);
