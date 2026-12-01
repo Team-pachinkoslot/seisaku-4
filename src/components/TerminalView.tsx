@@ -18,49 +18,69 @@ export default function TerminalView({ token, onWsReady, onStation5Result }: Ter
   useEffect(() => {
     if (!terminalRef.current || !token) return;
 
-    const term = new Terminal({
-      cursorBlink: true,
-      fontSize: 14,
-      fontFamily: "Consolas, 'Courier New', monospace",
-      theme: { background: "#090d16", foreground: "#e2e8f0" },
-    });
+    let isDisposed = false;
+    let term: Terminal | null = null;
+    let fitAddon: FitAddon | null = null;
+    let ws: WebSocket | null = null;
 
-    const fitAddon = new FitAddon();
-    term.loadAddon(fitAddon);
-    term.open(terminalRef.current);
-    fitAddon.fit();
-
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || `ws://localhost:8081?token=${token}`;
-    const ws = new WebSocket(wsUrl);
-    onWsReady(ws);
-
-    ws.onmessage = (event) => {
-      const data = event.data;
-      if (typeof data === "string" && data.startsWith("{")) {
-        try {
-          const parsed = JSON.parse(data);
-          if (parsed.type === "station5_result") {
-            onStation5Result(parsed.cleared);
-            return;
-          }
-        } catch (e) {}
-      }
-      term.write(data);
+    const safeFit = () => {
+      if (isDisposed || !terminalRef.current || !fitAddon || !term) return;
+      try {
+        if (terminalRef.current.offsetWidth > 0 && terminalRef.current.offsetHeight > 0) {
+          fitAddon.fit();
+        }
+      } catch (e) {}
     };
 
-    term.onData((data) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(data);
-      }
-    });
+    const startTimer = setTimeout(() => {
+      if (isDisposed || !terminalRef.current) return;
 
-    const handleResize = () => fitAddon.fit();
-    window.addEventListener("resize", handleResize);
+      term = new Terminal({
+        cursorBlink: true,
+        fontSize: 14,
+        fontFamily: "Consolas, 'Courier New', monospace",
+        theme: { background: "#090d16", foreground: "#e2e8f0" },
+      });
+
+      fitAddon = new FitAddon();
+      term.loadAddon(fitAddon);
+      term.open(terminalRef.current);
+
+      setTimeout(safeFit, 50);
+
+      const wsUrl = process.env.NEXT_PUBLIC_WS_URL || `ws://localhost:8081?token=${token}`;
+      ws = new WebSocket(wsUrl);
+      onWsReady(ws);
+
+      ws.onmessage = (event) => {
+        const data = event.data;
+        if (typeof data === "string" && data.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed.type === "station5_result") {
+              onStation5Result(parsed.cleared);
+              return;
+            }
+          } catch (e) {}
+        }
+        term?.write(data);
+      };
+
+      term.onData((data) => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(data);
+        }
+      });
+    }, 100);
+
+    window.addEventListener("resize", safeFit);
 
     return () => {
-      window.removeEventListener("resize", handleResize);
-      ws.close();
-      term.dispose();
+      isDisposed = true;
+      clearTimeout(startTimer);
+      window.removeEventListener("resize", safeFit);
+      try { ws?.close(); } catch (e) {}
+      try { term?.dispose(); } catch (e) {}
     };
   }, [token]);
 
