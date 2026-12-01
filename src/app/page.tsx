@@ -411,6 +411,7 @@ export default function Home() {
           {/* 右側：コマンドターミナル（7カラム分） */}
           <section className="lg:col-span-7 shadow-xl">
             <TerminalView
+              token="test-token"
               onWsReady={(ws) => {
                 wsRef.current = ws;
               }}
