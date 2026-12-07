@@ -1,485 +1,164 @@
-/* =========================================================
-   鉄道セキュリティ演習 画面スタイル（外部ライブラリなし）
-   ========================================================= */
-
-:root {
-  --led-green: #a6ff2e;      /* 路線・状態表示（黄緑） */
-  --led-green-dim: rgba(166, 255, 46, 0.35);
-  --led-orange: #ff8c1a;     /* 電車・現在地 */
-  --led-red: #ff3434;        /* ゴール駅 */
-  --page-bg: #0a0c10;
-  --panel-bg: #12161d;
-  --panel-border: #2a313c;
-  --text: #e6e8eb;
-  --text-sub: #a3abb7;
-  --accent: #2fbf71;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  background: var(--page-bg);
-  color: var(--text);
-  font-family: system-ui, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
-}
-
-/* ---------- 全体レイアウト ---------- */
-.app {
-  height: 100vh;
-  height: 100dvh;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 12px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 12px;
-}
-
-.app-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 12px;
-  min-height: 340px;
-}
-
-.panel {
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-}
-
-/* ---------- 進捗：電光掲示板 ---------- */
-.rb {
-  overflow: hidden;
-  background: #2e3135; /* 掲示板の筐体 */
-  border: 3px solid #1f2124;
-  border-radius: 8px;
-}
-
-/* 電光掲示板（黒い横長の枠）。消灯LEDの粒を背景に敷く */
-.rb-led {
-  position: relative;
-  margin: 8px;
-  padding: 8px 18px 6px;
-  border: 2px solid #111;
-  background-color: #050505;
-  background-image: radial-gradient(circle, #1c1c1c 0.9px, transparent 1.2px);
-  background-size: 3px 3px;
-  font-family: "MS Gothic", "Osaka-Mono", ui-monospace, monospace;
-}
-
-/* 点灯部分を粒々に見せる網目（最前面） */
-.rb-dots {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  background-image: radial-gradient(circle, transparent 0.8px, rgba(0, 0, 0, 0.55) 1.2px);
-  background-size: 3px 3px;
-}
-
-.rb-status {
-  font-size: 34px;
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-  color: var(--led-green);
-  text-shadow: 0 0 6px rgba(166, 255, 46, 0.8), 0 0 14px rgba(166, 255, 46, 0.35);
-}
-
-.rb-route {
-  position: relative;
-  display: grid;
-  margin-top: 2px;
-}
-
-/* 行の高さ：▼(16px) + 電車(22px) + 駅枠(18px) + 駅名 */
-.rb-rail {
-  position: absolute;
-  top: 44px; /* 16 + 22 + 18/2 - 3 */
-  height: 6px;
-  background: var(--led-green);
-  box-shadow: 0 0 8px rgba(166, 255, 46, 0.6);
-}
-
-.rb-train {
-  position: absolute;
-  top: 18px;
-  z-index: 2;
-  transform: translateX(-50%);
-}
-.rb-animate .rb-train {
-  transition: left 0.9s ease-in-out;
-}
-.rb-train-svg {
-  display: block;
-  width: 50px;
-  height: 17px;
-  fill: var(--led-orange);
-  filter: drop-shadow(0 0 5px rgba(255, 140, 26, 0.85));
-}
-
-.rb-st {
+/* ---------- 左パネル内：ユーザー認証・ステータス枠 ---------- */
+.auth-box {
+  padding: 10px 12px;
+  background: #0d1016;
+  border: 1px solid #2a313c;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  min-width: 0;
+  gap: 8px;
 }
 
-.rb-mark {
-  height: 16px;
-  font-size: 14px;
-  line-height: 16px;
-  color: var(--led-red);
-  text-shadow: 0 0 6px rgba(255, 52, 52, 0.9);
-}
-
-.rb-box {
-  position: relative;
-  z-index: 1;
-  margin-top: 22px;
-  width: 44px;
-  height: 18px;
-  border: 3px solid var(--led-green);
-  background: #050505; /* 中は黒 */
-  box-shadow: 0 0 7px rgba(166, 255, 46, 0.6);
-}
-
-.rb-label {
-  margin-top: 4px;
-  max-width: 100%;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  color: var(--led-green);
-  text-shadow: 0 0 4px rgba(166, 255, 46, 0.6);
-  overflow-wrap: anywhere;
-}
-
-/* 現在の駅：駅名をオレンジで */
-.rb-current .rb-label {
-  color: var(--led-orange);
-  text-shadow: 0 0 5px rgba(255, 140, 26, 0.7);
-}
-/* まだ着いていない駅：少し暗く */
-.rb-todo .rb-box,
-.rb-todo .rb-label {
-  opacity: 0.6;
-}
-
-/* 終着駅：赤 */
-.rb-goal .rb-box {
-  border-color: var(--led-red);
-  box-shadow: 0 0 8px rgba(255, 52, 52, 0.7);
-}
-.rb-goal .rb-label {
-  color: var(--led-red);
-  text-shadow: 0 0 5px rgba(255, 52, 52, 0.7);
-}
-.rb-goal.rb-todo .rb-box,
-.rb-goal.rb-todo .rb-label {
-  opacity: 1;
-}
-
-@keyframes rb-blink {
-  to {
-    visibility: hidden;
-  }
-}
-
-.rb-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-/* ---------- 問題と答え ---------- */
-.mission {
-  padding: 16px 18px;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.mission-head {
+.auth-tabs {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
-.badge {
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #fcd34d;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  border-radius: 4px;
-}
-
-.link-btn {
-  font: inherit;
-  font-size: 12px;
-  color: #38bdf8;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-.link-btn:hover {
-  text-decoration: underline;
-}
-
-.mission-title {
-  margin: 0;
-  padding-left: 10px;
-  font-size: 18px;
-  border-left: 4px solid var(--accent);
-}
-
-.mission-desc {
-  margin: 0;
-  padding: 14px;
-  font-size: 14px;
-  line-height: 1.75;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid #222832;
-  border-radius: 6px;
-}
-
-.hint {
-  padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #fde68a;
-  background: rgba(120, 53, 15, 0.35);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  border-radius: 6px;
-}
-
-.answer {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid #222832;
+.auth-tab-group {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  gap: 4px;
+  background: #06080b;
+  padding: 2px;
+  border-radius: 4px;
+  border: 1px solid #222832;
 }
 
-.answer-label {
-  display: block;
-  margin: 0 0 8px;
-  font-size: 12px;
+.auth-tab {
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 11px;
   font-weight: 700;
   color: var(--text-sub);
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
 }
 
-.answer-row {
-  display: flex;
-  gap: 8px;
-}
-
-.answer-input {
-  flex: 1;
-  min-width: 0;
-  padding: 10px 12px;
-  font-family: ui-monospace, monospace;
-  font-size: 14px;
+.auth-tab.active {
   color: #fff;
-  background: #07090c;
-  border: 2px solid #3a4250;
-  border-radius: 6px;
+  background: var(--accent);
 }
-.answer-input:focus {
+
+.auth-form {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.auth-input {
+  flex: 1;
+  min-width: 90px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #fff;
+  background: #06080b;
+  border: 1px solid #3a4250;
+  border-radius: 4px;
+}
+.auth-input:focus {
   outline: none;
   border-color: var(--accent);
 }
 
-.btn {
-  padding: 10px 20px;
+.auth-btn {
+  padding: 6px 12px;
   font: inherit;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   color: #fff;
   background: var(--accent);
   border: none;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
+  white-space: nowrap;
 }
-.btn:hover {
+.auth-btn:hover {
   background: #27a862;
 }
-.btn:active {
-  transform: scale(0.97);
-}
-.btn-wide {
-  width: 100%;
-  padding: 12px;
+.auth-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-.feedback {
-  padding: 10px 12px;
-  font-size: 13px;
-  font-weight: 700;
-  border-radius: 6px;
-  border: 1px solid;
-}
-.feedback-success {
-  color: #6ee7b7;
-  background: rgba(6, 78, 59, 0.6);
-  border-color: rgba(16, 185, 129, 0.5);
-}
-.feedback-error {
-  color: #fda4af;
-  background: rgba(136, 19, 55, 0.45);
-  border-color: rgba(244, 63, 94, 0.5);
-}
-
-.clear-box {
-  padding: 16px;
-  text-align: center;
-  background: rgba(6, 78, 59, 0.5);
-  border: 2px solid var(--accent);
-  border-radius: 8px;
-}
-.clear-box p {
-  margin: 0 0 10px;
-  font-weight: 700;
-  color: #6ee7b7;
-}
-.flag {
-  display: inline-block;
-  padding: 8px 18px;
-  font-family: ui-monospace, monospace;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #fcd34d;
-  background: #07090c;
-  border: 2px solid #f59e0b;
-  border-radius: 6px;
-  user-select: all;
-  overflow-wrap: anywhere;
-}
-
-/* ---------- ターミナル ---------- */
-.terminal-area {
-  display: flex;
-  min-height: 0;
-  min-width: 0;
-}
-
-.term {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.term-bar {
+.auth-user-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 14px;
-  font-size: 12px;
-  color: var(--text-sub);
-  background: #1a1f27;
-  border-bottom: 1px solid var(--panel-border);
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.term-status {
+.auth-user-info {
   display: flex;
   align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.auth-user-name {
+  font-weight: 700;
+  color: #34d399;
+}
+
+.auth-timer {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.auth-actions {
+  display: flex;
   gap: 6px;
 }
 
-.term-led {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+.auth-sub-btn {
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-sub);
+  background: #1a1f27;
+  border: 1px solid #2e3642;
+  border-radius: 4px;
+  cursor: pointer;
 }
-.term-led-connected {
-  background: #34d399;
-}
-.term-led-connecting {
-  background: #fbbf24;
-  animation: rb-blink 1s steps(2, start) infinite;
-}
-.term-led-disconnected {
-  background: #f43f5e;
-}
-
-.term-body {
-  flex: 1;
-  min-height: 0;
-  padding: 8px;
-  background: #06090d;
-}
-.term-xterm {
-  width: 100%;
-  height: 100%;
+.auth-sub-btn:hover {
+  color: #fff;
+  border-color: #4b5563;
 }
 
-/* ---------- 狭い画面：進捗 → 問題と答え → ターミナル の縦並び ---------- */
-@media (max-width: 1023px) {
-  .app {
-    height: auto;
-    min-height: 100vh;
-  }
-  .app-bottom {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-  }
-  .mission {
-    overflow: visible;
-  }
-  .terminal-area {
-    height: 60vh;
-    min-height: 360px;
-  }
+.auth-sub-btn.danger:hover {
+  color: #fda4af;
+  border-color: #f43f5e;
 }
 
-@media (max-width: 600px) {
-  .app {
-    padding: 8px;
-    gap: 8px;
-  }
-  .rb-led {
-    margin: 6px;
-    padding: 6px 8px;
-  }
-  .rb-status {
-    font-size: 26px;
-  }
-  .rb-box {
-    width: 30px;
-  }
-  .rb-label {
-    font-size: 10px;
-  }
+.auth-error {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fda4af;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rb-animate .rb-train {
-    transition: none;
-  }
-  .term-led-connecting {
-    animation: none;
-  }
+/* 左パネル内の余白を少し詰めて1画面に収める */
+.mission {
+  padding: 12px 14px;
+  gap: 8px;
+}
+.mission-title {
+  font-size: 16px;
+}
+.mission-desc {
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.answer {
+  padding-top: 8px;
+  gap: 6px;
 }

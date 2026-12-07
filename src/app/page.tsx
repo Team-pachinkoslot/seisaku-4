@@ -8,8 +8,8 @@ const TerminalView = dynamic(() => import("@/components/TerminalView"), {
   ssr: false,
 });
 
-// 再読み込みしても進捗表示を保つため、既存のクリア状況をそのまま保存する
-const PROGRESS_KEY = "railway-ctf-progress";
+const TOKEN_KEY = "railway-ctf-token";
+const USER_KEY = "railway-ctf-user";
 
 // 全5駅のミッション＆JR駅データ
 const STATIONS = [
@@ -66,46 +66,178 @@ const STATIONS = [
 ];
 
 export default function Home() {
+  // 認証ステート
+  const [token, setToken] = useState<string>("");
+  const [username, setUsername] = useState<string>("");
+  const [authMode, setAuthMode] = useState<"login" | "register">("register");
+  const [formUser, setFormUser] = useState("");
+  const [formPass, setFormPass] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // ゲーム進捗ステート
   const [currentStep, setCurrentStep] = useState(0);
   const [isCleared, setIsCleared] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [inputValue, setInputValue] = useState("");
   const [feedback, setFeedback] = useState<{ type: "error" | "success"; text: string } | null>(null);
   const [showHint, setShowHint] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
 
-  const [restored, setRestored] = useState(false);
+  const currentStation = STATIONS[currentStep] || STATIONS[0];
 
-  const currentStation = STATIONS[currentStep];
-
-  // 保存済みのクリア状況を復元
+  // リロード時のログイン状態復元
   useEffect(() => {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(PROGRESS_KEY) || "null");
-      if (saved && Number.isInteger(saved.currentStep) && saved.currentStep >= 0 && saved.currentStep < STATIONS.length) {
-        setCurrentStep(saved.currentStep);
-        setIsCleared(saved.isCleared === true);
-      }
-    } catch {
-      // 保存データが壊れている場合は最初から
+    const savedToken = localStorage.getItem(TOKEN_KEY);
+    const savedUser = localStorage.getItem(USER_KEY);
+    if (savedToken && savedUser) {
+      setToken(savedToken);
+      try {
+        const parsed = JSON.parse(savedUser);
+        setUsername(parsed.username || "");
+        if (Number.isInteger(parsed.current_station)) {
+          setCurrentStep(Math.min(parsed.current_station, STATIONS.length - 1));
+        }
+        setIsCleared(Boolean(parsed.is_cleared));
+        setElapsedSeconds(parsed.elapsed_seconds || 0);
+      } catch {}
     }
-    setRestored(true);
   }, []);
 
-  // クリア状況が変わったら保存
+  // 経過時間タイマー
   useEffect(() => {
-    if (!restored) return;
-    sessionStorage.setItem(PROGRESS_KEY, JSON.stringify({ currentStep, isCleared }));
-  }, [restored, currentStep, isCleared]);
+    if (!token || isCleared) return;
+    const timer = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [token, isCleared]);
+
+  // バックエンド（SQLite）へ進捗を保存
+  const saveProgress = async (step: number, cleared: boolean, sec: number, activeToken = token) => {
+    if (!activeToken) return;
+    try {
+      await fetch("/api/progress", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${activeToken}`,
+        },
+        body: JSON.stringify({
+          current_station: step,
+          is_cleared: cleared,
+          elapsed_seconds: sec,
+        }),
+      });
+      localStorage.setItem(
+        USER_KEY,
+        JSON.stringify({ username, current_station: step, is_cleared: cleared, elapsed_seconds: sec })
+      );
+    } catch {}
+  };
+
+  // 新規登録 / ログイン処理
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      const endpoint = authMode === "register" ? "/api/register" : "/api/login";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: formUser.trim(), password: formPass }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "認証に失敗しました");
+        setAuthLoading(false);
+        return;
+      }
+
+      const nextStep = Math.min(data.user.current_station || 0, STATIONS.length - 1);
+      const nextCleared = Boolean(data.user.is_cleared);
+      const nextSec = data.user.elapsed_seconds || 0;
+
+      setToken(data.token);
+      setUsername(data.user.username);
+      setCurrentStep(nextStep);
+      setIsCleared(nextCleared);
+      setElapsedSeconds(nextSec);
+      setFormPass("");
+      setFeedback(null);
+
+      localStorage.setItem(TOKEN_KEY, data.token);
+      localStorage.setItem(
+        USER_KEY,
+        JSON.stringify({
+          username: data.user.username,
+          current_station: nextStep,
+          is_cleared: nextCleared,
+          elapsed_seconds: nextSec,
+        })
+      );
+    } catch {
+      setAuthError("サーバーに接続できません（8081番ポートを確認）");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  // ログアウト（途中保存状態のまま切断）
+  const handleLogout = async () => {
+    await saveProgress(currentStep, isCleared, elapsedSeconds);
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    setToken("");
+    setUsername("");
+    setCurrentStep(0);
+    setIsCleared(false);
+    setElapsedSeconds(0);
+    setFeedback(null);
+  };
+
+  // 最初からやり直す（DBと専用コンテナをリセット）
+  const handleReset = async () => {
+    if (!token) return;
+    try {
+      await fetch("/api/reset", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setCurrentStep(0);
+      setIsCleared(false);
+      setElapsedSeconds(0);
+      setInputValue("");
+      setFeedback({ type: "success", text: "✔ 進捗と専用Linux環境を初期状態にリセットしました。" });
+      localStorage.setItem(
+        USER_KEY,
+        JSON.stringify({ username, current_station: 0, is_cleared: false, elapsed_seconds: 0 })
+      );
+      // コンテナ再接続のため一度トークンを再セット
+      const currentToken = token;
+      setToken("");
+      setTimeout(() => setToken(currentToken), 100);
+    } catch {
+      setFeedback({ type: "error", text: "✖ リセットに失敗しました。" });
+    }
+  };
 
   const handleInputSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!token) {
+      setFeedback({ type: "error", text: "✖ 先に上の枠からログインまたは新規登録してください。" });
+      return;
+    }
     if (inputValue.trim() === currentStation.answer) {
-      setFeedback({ type: "success", text: "✔ 認証成功！出発信号機・進行（青）。次の駅へ進行します。" });
+      const nextStep = currentStep + 1;
+      setFeedback({ type: "success", text: "✔ 認証成功！出発信号機・進行（青）。進捗を保存しました。" });
       setInputValue("");
       setShowHint(false);
+      saveProgress(nextStep, false, elapsedSeconds);
       setTimeout(() => {
         setFeedback(null);
-        setCurrentStep((prev) => prev + 1);
+        setCurrentStep(nextStep);
       }, 900);
     } else {
       setFeedback({ type: "error", text: "✖ コードが一致しません。右のターミナルでもう一度確認してください。" });
@@ -113,6 +245,10 @@ export default function Home() {
   };
 
   const handleCheckStation5 = () => {
+    if (!token) {
+      setFeedback({ type: "error", text: "✖ 先にログインしてください。" });
+      return;
+    }
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: "check_station5" }));
     } else {
@@ -123,6 +259,7 @@ export default function Home() {
   const handleStation5Result = (cleared: boolean) => {
     if (cleared) {
       setFeedback({ type: "success", text: "✔ 全区間安全確認完了！終着ターミナルへ到着します。" });
+      saveProgress(4, true, elapsedSeconds);
       setTimeout(() => {
         setIsCleared(true);
       }, 800);
@@ -136,9 +273,77 @@ export default function Home() {
       {/* 上段：進捗（電光掲示板風の路線図） */}
       <RouteBoard stations={STATIONS} currentStep={currentStep} isCleared={isCleared} />
 
-      {/* 下段：左＝問題と答え ／ 右＝ターミナル */}
+      {/* 下段：左＝認証＆問題と答え ／ 右＝ターミナル */}
       <div className="app-bottom">
         <section className="panel mission">
+          {/* 左パネル上部：コンパクトなユーザーログイン・ステータス枠 */}
+          <div className="auth-box">
+            {!token ? (
+              <>
+                <div className="auth-tabs">
+                  <div className="auth-tab-group">
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMode("register"); setAuthError(""); }}
+                      className={`auth-tab ${authMode === "register" ? "active" : ""}`}
+                    >
+                      新規登録
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMode("login"); setAuthError(""); }}
+                      className={`auth-tab ${authMode === "login" ? "active" : ""}`}
+                    >
+                      ログイン
+                    </button>
+                  </div>
+                  <span style={{ fontSize: "11px", color: "var(--text-sub)" }}>
+                    {authMode === "register" ? "専用環境を作成" : "続きから再開"}
+                  </span>
+                </div>
+
+                <form onSubmit={handleAuthSubmit} className="auth-form">
+                  <input
+                    type="text"
+                    required
+                    value={formUser}
+                    onChange={(e) => setFormUser(e.target.value)}
+                    placeholder="ユーザー名"
+                    className="auth-input"
+                  />
+                  <input
+                    type="password"
+                    required
+                    value={formPass}
+                    onChange={(e) => setFormPass(e.target.value)}
+                    placeholder="パスワード"
+                    className="auth-input"
+                  />
+                  <button type="submit" disabled={authLoading} className="auth-btn">
+                    {authLoading ? "接続中..." : authMode === "register" ? "登録して開始" : "ログイン"}
+                  </button>
+                </form>
+                {authError && <p className="auth-error">✖ {authError}</p>}
+              </>
+            ) : (
+              <div className="auth-user-bar">
+                <div className="auth-user-info">
+                  <span className="auth-user-name">● {username}</span>
+                  <span className="auth-timer">{elapsedSeconds}秒</span>
+                </div>
+                <div className="auth-actions">
+                  <button type="button" onClick={handleReset} className="auth-sub-btn danger">
+                    最初から
+                  </button>
+                  <button type="button" onClick={handleLogout} className="auth-sub-btn">
+                    ログアウト
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 既存のミッション表示エリア */}
           <div className="mission-head">
             <span className="badge">
               {isCleared ? "✔ 全駅クリア" : `現在の停車駅：${currentStation.number} ${currentStation.name}`}
@@ -213,7 +418,7 @@ export default function Home() {
 
         <section className="terminal-area">
           <TerminalView
-            token="test-token"
+            token={token}
             onWsReady={(ws) => {
               wsRef.current = ws;
             }}
