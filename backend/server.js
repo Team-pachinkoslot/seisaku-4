@@ -119,7 +119,7 @@ app.post("/api/login", (req, res) => {
   });
 });
 
-// 途中経過の保存（駅クリア時や定期保存）
+// 途中経過の保存（駅クリア時や手動保存）
 app.post("/api/progress", authenticateToken, (req, res) => {
   const { current_station, is_cleared, elapsed_seconds } = req.body;
   try {
@@ -230,7 +230,8 @@ wss.on("connection", async (ws, req) => {
 
     // コンテナ内の bash にアタッチ（exec を使うと切断後の再接続も安全に行える）
     const exec = await container.exec({
-      Cmd: ["/bin/bash"],
+      Cmd: ["/bin/bash", "--rcfile", "/etc/profile.d/restrict.sh"],
+      Env: ["TERM=xterm-256color", "PS1=\\u@kali:\\w\\$ "],
       AttachStdin: true,
       AttachStdout: true,
       AttachStderr: true,
@@ -241,10 +242,20 @@ wss.on("connection", async (ws, req) => {
 
     ws.send(`\x1b[32m[接続完了] ${userData.username} 専用環境に接続しました（作業内容は自動保存されます）\x1b[0m\r\n\r\n`);
 
-    // コンテナからの出力をブラウザへ送信
+    // コンテナからの出力をブラウザへ送信（先頭の8バイトヘッダーが付いていたら除去）
     execStream.on("data", (chunk) => {
+      let data = chunk;
+      if (
+        data.length >= 8 &&
+        (data[0] === 1 || data[0] === 2) &&
+        data[1] === 0 &&
+        data[2] === 0 &&
+        data[3] === 0
+      ) {
+        data = data.slice(8);
+      }
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(chunk.toString("utf8"));
+        ws.send(data.toString("utf8"));
       }
     });
 
@@ -258,8 +269,7 @@ wss.on("connection", async (ws, req) => {
           const parsed = JSON.parse(msgStr);
           if (parsed.type === "check_station5") {
             const checkExec = await container.exec({
-              Cmd: ["cat", "/root/mission/station5/status.txt"],
-              Env: ["TERM=xterm-256color", "PS1=\\u@kali:\\w\\$ "],
+              Cmd: ["cat", "/railway/station5/status.txt"],
               AttachStdout: true,
               AttachStderr: true,
             });

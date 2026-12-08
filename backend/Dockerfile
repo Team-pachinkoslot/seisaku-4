@@ -1,42 +1,48 @@
 FROM kalilinux/kali-rolling
 
-# 必要な最小限のパッケージだけ確認・追加
+# 必要な基本パッケージのインストール
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    bash \
     coreutils \
     grep \
+    findutils \
     && rm -rf /var/lib/apt/lists/*
 
-# 一般ユーザー（player）の作成（chmodミッションを機能させるため必須）
+# プレイヤーユーザーの作成（ホームディレクトリ付き）
 RUN useradd -m -s /bin/bash player
 
-# 鉄道ミッション用ディレクトリの作成
-RUN mkdir -p /railway/station1 /railway/station2 /railway/station3 /railway/station4 /railway/station5
+# 1. 全駅のディレクトリ作成とミッションファイル配置を順番に実行
+RUN mkdir -p /railway/station1 /railway/station2 /railway/station3 /railway/station4 /railway/station5 && \
+    echo "TRAIN-01" > /railway/station1/passcode.txt && \
+    echo -e "192.168.1.10 INFO user=admin\n192.168.1.45 ERROR user=ghost_rider\n192.168.1.12 INFO user=staff" > /railway/station2/access.log && \
+    echo "RELAY-99" > /railway/station3/.secret_key && \
+    echo "CTRL-777" > /railway/station4/lock.txt && \
+    echo "DANGER" > /railway/station5/status.txt
 
-# 第1駅：パスコード確認
-RUN echo "TRAIN-01" > /railway/station1/passcode.txt
+# 2. 権限設定（station4/lock.txt だけは読み取り禁止 000 に設定）
+RUN chown -R player:player /railway && \
+    chmod -R 755 /railway && \
+    chmod 000 /railway/station4/lock.txt
 
-# 第2駅：ログ調査
-RUN printf "2026-11-30 10:01:12 INFO: login success (user: yamada)\n\
-2026-11-30 10:02:45 INFO: login success (user: sato)\n\
-2026-11-30 10:03:10 ERROR: unauthorized access (user: hacker99)\n\
-2026-11-30 10:04:01 INFO: login success (user: suzuki)\n" > /railway/station2/access.log
+# 3. 許可するコマンドだけを格納する専用binディレクトリを作成
+RUN mkdir -p /usr/local/restricted-bin && \
+    for cmd in ls cat grep echo head tail find clear realpath chmod; do \
+      target=$(which $cmd 2>/dev/null) && ln -s "$target" "/usr/local/restricted-bin/$cmd" || true; \
+    done
 
-# 第3駅：隠しファイル
-RUN echo "SECRET-777" > /railway/station3/.hidden_key
+# 4. /railway 以外のフォルダへ移動できない専用 cd 関数と制限付き環境を設定
+RUN echo 'export PATH=/usr/local/restricted-bin' > /etc/profile.d/restrict.sh && \
+    echo 'cd() { \
+      target="${1:-/railway}"; \
+      resolved=$(realpath -m "$target" 2>/dev/null); \
+      case "$resolved" in \
+        /railway|/railway/*) builtin cd "$resolved" ;; \
+        *) echo "⛔ エラー: /railway 以外のディレクトリ（~ や / など）への移動は禁止されています" ;; \
+      esac; \
+    }' >> /etc/profile.d/restrict.sh
 
-# 第4駅：権限ロック
-RUN echo "SAFE-404" > /railway/station4/lock.txt && chmod 000 /railway/station4/lock.txt
-
-# 第5駅：ステータス書き換え
-RUN echo "DANGER" > /railway/station5/status.txt
-
-# 所有者をplayerに設定
-RUN chown -R player:player /railway
-
-# ログイン時の初期ユーザーと作業ディレクトリ
+# 5. ログイン時の初期ユーザーと作業ディレクトリ
 USER player
 WORKDIR /railway
 
-# コンテナを維持
+# 6. コンテナを維持
 CMD ["tail", "-f", "/dev/null"]

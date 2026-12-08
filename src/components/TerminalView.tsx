@@ -48,6 +48,9 @@ export default function TerminalView({
 
       term = new Terminal({
         cursorBlink: true,
+        scrollback: 1000,
+        scrollOnUserInput: true,
+        rows: 26,
         fontSize: 15,
         fontFamily: '"Courier New", Consolas, monospace',
         customGlyphs: false,

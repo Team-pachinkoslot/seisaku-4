@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import dynamic from "next/dynamic";
 import RouteBoard from "@/components/RouteBoard";
 
@@ -30,7 +30,7 @@ const STATIONS = [
     title: "不正アクセスの特定",
     description: "不正アクセスを検知しました！station2/access.log を調査し、ERROR になっている行の「ユーザー名」を特定して報告してください。",
     hint: "「grep ERROR station2/access.log」と打つと、エラーになった1行だけを抜き出せます。",
-    answer: "hacker99",
+    answer: "ghost_rider",
     type: "input",
   },
   {
@@ -40,7 +40,7 @@ const STATIONS = [
     title: "隠しキーの発見",
     description: "第3駅の認証キーが攻撃者に隠されました。station3 フォルダ内にある「隠しファイル」を見つけ出し、書かれているキーを入力してください。",
     hint: "「ls -la station3」で先頭にドット(.)がついた隠しファイルを探し、cat で中身を見よう。",
-    answer: "SECRET-777",
+    answer: "RELAY-99",
     type: "input",
   },
   {
@@ -50,7 +50,7 @@ const STATIONS = [
     title: "権限ロックの修復",
     description: "station4/lock.txt が読み取り禁止に改ざんされています。アクセス権限を変更して読めるようにし、中の解除コードを入力してください。",
     hint: "「chmod 644 station4/lock.txt」で権限を直してから、「cat station4/lock.txt」を実行しよう。",
-    answer: "SAFE-404",
+    answer: "CTRL-777",
     type: "input",
   },
   {
@@ -74,6 +74,7 @@ export default function Home() {
   const [formPass, setFormPass] = useState("");
   const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
+  const [terminalKey, setTerminalKey] = useState(0);
 
   // ゲーム進捗ステート
   const [currentStep, setCurrentStep] = useState(0);
@@ -83,6 +84,10 @@ export default function Home() {
   const [feedback, setFeedback] = useState<{ type: "error" | "success"; text: string } | null>(null);
   const [showHint, setShowHint] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
+
+  const handleWsReady = useCallback((ws: WebSocket | null) => {
+    wsRef.current = ws;
+  }, []);
 
   const currentStation = STATIONS[currentStep] || STATIONS[0];
 
@@ -210,6 +215,7 @@ export default function Home() {
       setElapsedSeconds(0);
       setInputValue("");
       setFeedback({ type: "success", text: "✔ 進捗と専用Linux環境を初期状態にリセットしました。" });
+      setTerminalKey((prev) => prev + 1);
       localStorage.setItem(
         USER_KEY,
         JSON.stringify({ username, current_station: 0, is_cleared: false, elapsed_seconds: 0 })
@@ -418,10 +424,9 @@ export default function Home() {
 
         <section className="terminal-area">
           <TerminalView
+            key={terminalKey}
             token={token}
-            onWsReady={(ws) => {
-              wsRef.current = ws;
-            }}
+            onWsReady={handleWsReady}
             onStation5Result={handleStation5Result}
           />
         </section>
