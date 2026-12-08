@@ -1,119 +1,213 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Terminal } from "xterm";
-import { FitAddon } from "xterm-addon-fit";
-// @ts-ignore
-import "xterm/css/xterm.css";
 
-interface TerminalViewProps {
-  token: string;
-  onWsReady: (ws: WebSocket) => void;
-  onStation5Result: (cleared: boolean) => void;
-}
+type TerminalViewProps = {
+  token: string | null;
+  onWsReady?: (ws: WebSocket | null) => void;
+  onStation5Result?: (cleared: boolean) => void;
+};
 
-export default function TerminalView({ token, onWsReady, onStation5Result }: TerminalViewProps) {
-  const terminalRef = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
+export default function TerminalView({
+  token,
+  onWsReady,
+  onStation5Result,
+}: TerminalViewProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
+
+  const onWsReadyRef = useRef(onWsReady);
+  const onStation5ResultRef = useRef(onStation5Result);
+  useEffect(() => {
+    onWsReadyRef.current = onWsReady;
+    onStation5ResultRef.current = onStation5Result;
+  }, [onWsReady, onStation5Result]);
 
   useEffect(() => {
-    if (!terminalRef.current || !token) return;
+    if (!token || !containerRef.current) {
+      setStatus("disconnected");
+      onWsReadyRef.current?.(null);
+      return;
+    }
 
-    let isDisposed = false;
-    let term: Terminal | null = null;
-    let fitAddon: FitAddon | null = null;
+    let disposed = false;
     let ws: WebSocket | null = null;
+    let term: import("@xterm/xterm").Terminal | null = null;
+    let cleanupResize: (() => void) | null = null;
 
-    const safeFit = () => {
-      if (isDisposed || !terminalRef.current || !fitAddon || !term) return;
-      try {
-        if (terminalRef.current.offsetWidth > 0 && terminalRef.current.offsetHeight > 0) {
-          fitAddon.fit();
-        }
-      } catch (e) {}
-    };
+    const initTerminal = async () => {
+      const [{ Terminal }, { FitAddon }] = await Promise.all([
+        import("@xterm/xterm"),
+        import("@xterm/addon-fit"),
+      ]);
 
-    // パネルの大きさが変わったときもターミナルを合わせ直す
-    const resizeObserver = new ResizeObserver(() => safeFit());
-    resizeObserver.observe(terminalRef.current);
+      if (disposed || !containerRef.current) return;
 
-    const startTimer = setTimeout(() => {
-      if (isDisposed || !terminalRef.current) return;
+      containerRef.current.innerHTML = "";
 
       term = new Terminal({
         cursorBlink: true,
-        fontSize: 14,
-        fontFamily: "Consolas, 'Courier New', monospace",
-        theme: { background: "#06090d", foreground: "#7dd3fc" },
+        fontSize: 15,
+        fontFamily: '"Courier New", Consolas, monospace',
+        customGlyphs: false,
+        rescaleOverlappingGlyphs: true,
+        theme: {
+          background: "#06090d",
+          foreground: "#e6e8eb",
+        },
       });
 
-      fitAddon = new FitAddon();
+      const fitAddon = new FitAddon();
       term.loadAddon(fitAddon);
-      term.open(terminalRef.current);
-
-      setTimeout(safeFit, 50);
+      term.open(containerRef.current);
+      fitAddon.fit();
 
       setStatus("connecting");
-      const wsUrl = process.env.NEXT_PUBLIC_WS_URL || `ws://localhost:8081?token=${token}`;
+
+      const baseWsUrl = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8081";
+      const wsUrl = `${baseWsUrl}?token=${encodeURIComponent(token)}`;
       ws = new WebSocket(wsUrl);
-      onWsReady(ws);
+      wsRef.current = ws;
 
       ws.onopen = () => {
-        if (!isDisposed) setStatus("connected");
-      };
-
-      ws.onclose = () => {
-        if (!isDisposed) setStatus("disconnected");
-      };
-
-      ws.onerror = () => {
-        if (!isDisposed) setStatus("disconnected");
+        if (disposed) return;
+        setStatus("connected");
+        onWsReadyRef.current?.(ws);
+        ws?.send(
+          JSON.stringify({
+            type: "resize",
+            cols: term?.cols ?? 80,
+            rows: term?.rows ?? 24,
+          })
+        );
+  // 特殊記号（㉿）による文字幅ズレを防ぐためシンプルなプロンプトへ切り替え
+        setTimeout(() => {
+          ws?.send("export PS1='\\u@kali:\\w\\$ ' && clear\r");
+        }, 300);
       };
 
       ws.onmessage = (event) => {
-        const data = event.data;
-        if (typeof data === "string" && data.startsWith("{")) {
+        if (disposed) return;
+        if (typeof event.data === "string") {
           try {
-            const parsed = JSON.parse(data);
-            if (parsed.type === "station5_result") {
-              onStation5Result(parsed.cleared);
+            const msg = JSON.parse(event.data);
+            if (msg.type === "output" && typeof msg.data === "string") {
+              term?.write(msg.data);
               return;
             }
-          } catch (e) {}
+            if (
+              (msg.type === "station5_status" || msg.type === "station5_result") &&
+              onStation5ResultRef.current
+            ) {
+              onStation5ResultRef.current(Boolean(msg.cleared));
+              return;
+            }
+          } catch {
+            // 通常のシェル出力
+          }
+          term?.write(event.data);
         }
-        term?.write(data);
       };
 
-      term.onData((data) => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(data);
+      ws.onclose = () => {
+        if (!disposed) {
+          setStatus("disconnected");
+          onWsReadyRef.current?.(null);
         }
-      });
-    }, 100);
+      };
 
-    window.addEventListener("resize", safeFit);
+      ws.onerror = () => {
+        if (!disposed) {
+          setStatus("disconnected");
+          onWsReadyRef.current?.(null);
+        }
+      };
+
+      // xterm標準のキー処理は完全に止める（2重送信防止）
+      term.attachCustomKeyEventHandler(() => false);
+
+      const handleResize = () => {
+        fitAddon.fit();
+        if (ws && ws.readyState === WebSocket.OPEN && term) {
+          ws.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
+        }
+      };
+
+      window.addEventListener("resize", handleResize);
+      cleanupResize = () => window.removeEventListener("resize", handleResize);
+    };
+
+    initTerminal();
 
     return () => {
-      isDisposed = true;
-      clearTimeout(startTimer);
-      window.removeEventListener("resize", safeFit);
-      resizeObserver.disconnect();
-      try { ws?.close(); } catch (e) {}
-      try { term?.dispose(); } catch (e) {}
+      disposed = true;
+      cleanupResize?.();
+      ws?.close();
+      wsRef.current = null;
+      term?.dispose();
     };
   }, [token]);
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (e.nativeEvent.isComposing) return;
+
+    let payload = "";
+
+    if (e.ctrlKey && e.key.length === 1) {
+      const code = e.key.toUpperCase().charCodeAt(0) - 64;
+      if (code >= 1 && code <= 26) {
+        payload = String.fromCharCode(code);
+      }
+    } else if (e.key === "Enter") {
+      payload = "\r";
+    } else if (e.key === "Backspace") {
+      payload = "\x7f";
+    } else if (e.key === "Tab") {
+      payload = "\t";
+    } else if (e.key === "Escape") {
+      payload = "\x1b";
+    } else if (e.key === "ArrowUp") {
+      payload = "\x1b[A";
+    } else if (e.key === "ArrowDown") {
+      payload = "\x1b[B";
+    } else if (e.key === "ArrowRight") {
+      payload = "\x1b[C";
+    } else if (e.key === "ArrowLeft") {
+      payload = "\x1b[D";
+    } else if (e.key.length === 1 && !e.altKey && !e.metaKey) {
+      payload = e.key;
+    }
+
+    if (payload) {
+      e.preventDefault();
+      e.stopPropagation();
+      ws.send(payload);
+    }
+  };
+
+  const statusText =
+    status === "connected" ? "接続中" : status === "connecting" ? "接続待機中..." : "切断";
+
   return (
-    <div className="panel term">
+    <div
+      className="panel term"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      onClick={(e) => e.currentTarget.focus()}
+      style={{ outline: "none" }}
+    >
       <div className="term-bar">
         <span>root@kali-railway:~ (Dedicated Container)</span>
         <span className="term-status">
           <span className={`term-led term-led-${status}`} />
-          {status === "connected" ? "接続中" : status === "connecting" ? "接続待機中..." : "切断"}
+          {statusText}
         </span>
       </div>
       <div className="term-body">
-        <div ref={terminalRef} className="term-xterm" />
+        <div ref={containerRef} className="term-xterm" />
       </div>
     </div>
   );

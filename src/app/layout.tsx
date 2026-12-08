@@ -1,4 +1,4 @@
-// @ts-ignore
+// @ts-nocheck
 import "@xterm/xterm/css/xterm.css";
 import "./globals.css";
 import React from 'react';

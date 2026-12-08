@@ -326,23 +326,23 @@ export default function Home() {
                 {authError && <p className="auth-error">✖ {authError}</p>}
               </>
             ) : (
-              <div className="auth-user-bar">
-                <div className="auth-user-info">
-                  <span className="auth-user-name">● {username}</span>
-                  <span className="auth-timer">{elapsedSeconds}秒</span>
-                </div>
                 <div className="auth-actions">
-                  <button type="button" onClick={handleReset} className="auth-sub-btn danger">
-                    最初から
-                  </button>
-                  <button type="button" onClick={handleLogout} className="auth-sub-btn">
-                    ログアウト
-                  </button>
+                <button
+                  type="button"
+                  className="auth-sub-btn save"
+                  onClick={() => saveProgress(currentStep, isCleared, elapsedSeconds, "✓ 進捗を保存しました")}
+  >
+                  保存
+                </button>
+                <button type="button" className="auth-sub-btn" onClick={handleReset}>
+                  最初から
+                </button>
+                <button type="button" className="auth-sub-btn danger" onClick={handleLogout}>
+                  ログアウト
+                </button>
                 </div>
-              </div>
             )}
           </div>
-
           {/* 既存のミッション表示エリア */}
           <div className="mission-head">
             <span className="badge">

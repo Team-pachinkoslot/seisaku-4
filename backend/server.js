@@ -259,6 +259,7 @@ wss.on("connection", async (ws, req) => {
           if (parsed.type === "check_station5") {
             const checkExec = await container.exec({
               Cmd: ["cat", "/root/mission/station5/status.txt"],
+              Env: ["TERM=xterm-256color", "PS1=\\u@kali:\\w\\$ "],
               AttachStdout: true,
               AttachStderr: true,
             });
