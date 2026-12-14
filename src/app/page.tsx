@@ -18,40 +18,40 @@ const STATIONS = [
     number: "01",
     name: "始発中央",
     title: "発車ロックの解除",
-    description: "発車制御システムがロックされています。station1 フォルダ内の passcode.txt を確認し、下の入力欄に解除コードを送信してください。",
+    description: "発車制御システムがロックされています。station1 フォルダ内の passcode.txt を確認し、下の入力欄にコードを入れて確認ボタンを押してください。",
     hint: "ターミナルで「cd station1」→「cat passcode.txt」を実行するとコードが表示されます。",
-    answer: "TRAIN-01",
-    type: "input",
+    needsInput: true,
+    buttonText: "✔ 解除コードを確認する",
   },
   {
     id: 2,
     number: "02",
     name: "通信ゲート",
     title: "不正アクセスの特定",
-    description: "不正アクセスを検知しました！station2/access.log を調査し、ERROR になっている行の「ユーザー名」を特定して報告してください。",
+    description: "不正アクセスを検知しました！station2/access.log を調査し、ERROR になっている行の「ユーザー名」を入力して確認ボタンを押してください。",
     hint: "「grep ERROR station2/access.log」と打つと、エラーになった1行だけを抜き出せます。",
-    answer: "ghost_rider",
-    type: "input",
+    needsInput: true,
+    buttonText: "✔ 特定結果を確認する",
   },
   {
     id: 3,
     number: "03",
     name: "データ中継",
     title: "隠しキーの発見",
-    description: "第3駅の認証キーが攻撃者に隠されました。station3 フォルダ内にある「隠しファイル」を見つけ出し、書かれているキーを入力してください。",
+    description: "第3駅の認証キーが攻撃者に隠されました。station3 フォルダ内にある「隠しファイル」を見つけ出し、書かれているキーを入力して確認ボタンを押してください。",
     hint: "「ls -la station3」で先頭にドット(.)がついた隠しファイルを探し、cat で中身を見よう。",
-    answer: "RELAY-99",
-    type: "input",
+    needsInput: true,
+    buttonText: "✔ 認証キーを確認する",
   },
   {
     id: 4,
     number: "04",
     name: "中央制御",
     title: "権限ロックの修復",
-    description: "station4/lock.txt が読み取り禁止に改ざんされています。アクセス権限を変更して読めるようにし、中の解除コードを入力してください。",
+    description: "station4/lock.txt が読み取り禁止に改ざんされています。アクセス権限を変更して読めるようにし、中の解除コードを入力して確認ボタンを押してください。",
     hint: "「chmod 644 station4/lock.txt」で権限を直してから、「cat station4/lock.txt」を実行しよう。",
-    answer: "CTRL-777",
-    type: "input",
+    needsInput: true,
+    buttonText: "✔ 権限修復とコードを確認する",
   },
   {
     id: 5,
@@ -59,9 +59,9 @@ const STATIONS = [
     name: "終着ターミナル",
     title: "制御システムの正常化",
     description: "まもなく終着駅です！station5/status.txt が DANGER に書き換えられています。これを SAFE に書き換えて確認ボタンを押してください。",
-    hint: "「echo SAFE > station5/status.txt」を実行してから、下の「システム正常化を確認」ボタンを押そう。",
-    answer: "",
-    type: "command",
+    hint: "「echo SAFE > station5/status.txt」を実行してから、下の確認ボタンを押そう。",
+    needsInput: false,
+    buttonText: "✔ システム正常化を確認（終着駅へ到着）",
   },
 ];
 
@@ -81,6 +81,7 @@ export default function Home() {
   const [isCleared, setIsCleared] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [inputValue, setInputValue] = useState("");
+  const [checking, setChecking] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "error" | "success"; text: string } | null>(null);
   const [showHint, setShowHint] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
@@ -119,14 +120,14 @@ export default function Home() {
   }, [token, isCleared]);
 
   // バックエンド（SQLite）へ進捗を保存
-  const saveProgress = async (step: number, cleared: boolean, sec: number, activeToken = token) => {
-    if (!activeToken) return;
+  const saveProgress = async (step: number, cleared: boolean, sec: number, toastText?: string) => {
+    if (!token) return;
     try {
       await fetch("/api/progress", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${activeToken}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           current_station: step,
@@ -138,6 +139,10 @@ export default function Home() {
         USER_KEY,
         JSON.stringify({ username, current_station: step, is_cleared: cleared, elapsed_seconds: sec })
       );
+      if (toastText) {
+        setFeedback({ type: "success", text: toastText });
+        setTimeout(() => setFeedback(null), 1500);
+      }
     } catch {}
   };
 
@@ -189,7 +194,7 @@ export default function Home() {
     }
   };
 
-  // ログアウト（途中保存状態のまま切断）
+  // ログアウト
   const handleLogout = async () => {
     await saveProgress(currentStep, isCleared, elapsedSeconds);
     localStorage.removeItem(TOKEN_KEY);
@@ -202,7 +207,7 @@ export default function Home() {
     setFeedback(null);
   };
 
-  // 最初からやり直す（DBと専用コンテナをリセット）
+  // 最初からやり直す
   const handleReset = async () => {
     if (!token) return;
     try {
@@ -220,7 +225,6 @@ export default function Home() {
         USER_KEY,
         JSON.stringify({ username, current_station: 0, is_cleared: false, elapsed_seconds: 0 })
       );
-      // コンテナ再接続のため一度トークンを再セット
       const currentToken = token;
       setToken("");
       setTimeout(() => setToken(currentToken), 100);
@@ -229,48 +233,76 @@ export default function Home() {
     }
   };
 
-  const handleInputSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  // 全駅共通：確認ボタン押下時のサーバー検証＆ファイル自動移動
+  const handleVerifyStation = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!token) {
       setFeedback({ type: "error", text: "✖ 先に上の枠からログインまたは新規登録してください。" });
       return;
     }
-    if (inputValue.trim() === currentStation.answer) {
-      const nextStep = currentStep + 1;
-      setFeedback({ type: "success", text: "✔ 認証成功！出発信号機・進行（青）。進捗を保存しました。" });
-      setInputValue("");
-      setShowHint(false);
-      saveProgress(nextStep, false, elapsedSeconds);
-      setTimeout(() => {
-        setFeedback(null);
-        setCurrentStep(nextStep);
-      }, 900);
-    } else {
-      setFeedback({ type: "error", text: "✖ コードが一致しません。右のターミナルでもう一度確認してください。" });
-    }
-  };
+    if (checking) return;
 
-  const handleCheckStation5 = () => {
-    if (!token) {
-      setFeedback({ type: "error", text: "✖ 先にログインしてください。" });
-      return;
-    }
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: "check_station5" }));
-    } else {
-      setFeedback({ type: "error", text: "サーバーと接続されていません。" });
-    }
-  };
+    setChecking(true);
+    setFeedback(null);
 
-  const handleStation5Result = (cleared: boolean) => {
-    if (cleared) {
-      setFeedback({ type: "success", text: "✔ 全区間安全確認完了！終着ターミナルへ到着します。" });
-      saveProgress(4, true, elapsedSeconds);
-      setTimeout(() => {
-        setIsCleared(true);
-      }, 800);
-    } else {
-      setFeedback({ type: "error", text: "✖ まだ station5/status.txt が SAFE になっていません！" });
+    try {
+      const res = await fetch("/api/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          stationId: currentStation.id,
+          answer: inputValue.trim(),
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setFeedback({ type: "error", text: `✖ ${data.error || "確認中にエラーが発生しました"}` });
+        setChecking(false);
+        return;
+      }
+
+      if (data.cleared) {
+        const isLast = currentStep >= STATIONS.length - 1;
+        setInputValue("");
+        setShowHint(false);
+
+        if (isLast) {
+          setFeedback({
+            type: "success",
+            text: `✔ 全区間安全確認完了！（問題ファイルを ${data.movedTo} へ格納しました）`,
+          });
+          await saveProgress(currentStep, true, elapsedSeconds);
+          setTimeout(() => {
+            setIsCleared(true);
+            setChecking(false);
+          }, 900);
+        } else {
+          const nextStep = currentStep + 1;
+          setFeedback({
+            type: "success",
+            text: `✔ 正解！問題ファイルを ${data.movedTo} へ格納しました。次の駅へ進みます！`,
+          });
+          await saveProgress(nextStep, false, elapsedSeconds);
+          setTimeout(() => {
+            setFeedback(null);
+            setCurrentStep(nextStep);
+            setChecking(false);
+          }, 1100);
+        }
+      } else {
+        setFeedback({
+          type: "error",
+          text: `✖ ${data.message || "条件を満たしていません。右のターミナルでもう一度確認してください。"}`,
+        });
+        setChecking(false);
+      }
+    } catch {
+      setFeedback({ type: "error", text: "✖ サーバーとの通信に失敗しました。" });
+      setChecking(false);
     }
   };
 
@@ -332,12 +364,12 @@ export default function Home() {
                 {authError && <p className="auth-error">✖ {authError}</p>}
               </>
             ) : (
-                <div className="auth-actions">
+              <div className="auth-actions">
                 <button
                   type="button"
                   className="auth-sub-btn save"
-                  onClick={() => saveProgress(currentStep, isCleared, elapsedSeconds, "✓ 進捗を保存しました")}
-  >
+                  onClick={() => saveProgress(currentStep, isCleared, elapsedSeconds, "✔ 進捗を保存しました")}
+                >
                   保存
                 </button>
                 <button type="button" className="auth-sub-btn" onClick={handleReset}>
@@ -346,10 +378,11 @@ export default function Home() {
                 <button type="button" className="auth-sub-btn danger" onClick={handleLogout}>
                   ログアウト
                 </button>
-                </div>
+              </div>
             )}
           </div>
-          {/* 既存のミッション表示エリア */}
+
+          {/* ミッション表示エリア */}
           <div className="mission-head">
             <span className="badge">
               {isCleared ? "✔ 全駅クリア" : `現在の停車駅：${currentStation.number} ${currentStation.name}`}
@@ -385,37 +418,39 @@ export default function Home() {
             </div>
           )}
 
-          {/* 答えの入力欄 */}
+          {/* 全駅共通：確認フォーム＆ボタン */}
           {!isCleared && (
             <div className="answer">
-              {currentStation.type === "input" ? (
-                <form onSubmit={handleInputSubmit}>
-                  <label className="answer-label" htmlFor="answer-input">
-                    答え（解除コード・特定した文字）を入力：
-                  </label>
-                  <div className="answer-row">
-                    <input
-                      id="answer-input"
-                      type="text"
-                      value={inputValue}
-                      onChange={(e) => setInputValue(e.target.value)}
-                      placeholder="ここに答えを入力..."
-                      className="answer-input"
-                      autoComplete="off"
-                    />
-                    <button type="submit" className="btn">
-                      送信
+              <form onSubmit={handleVerifyStation}>
+                {currentStation.needsInput ? (
+                  <>
+                    <label className="answer-label" htmlFor="answer-input">
+                      答え（解除コード・特定した文字）を入力して確認：
+                    </label>
+                    <div className="answer-row">
+                      <input
+                        id="answer-input"
+                        type="text"
+                        value={inputValue}
+                        onChange={(e) => setInputValue(e.target.value)}
+                        placeholder="ここに答えを入力..."
+                        className="answer-input"
+                        autoComplete="off"
+                      />
+                      <button type="submit" disabled={checking} className="btn">
+                        {checking ? "確認中..." : currentStation.buttonText}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <p className="answer-label">右のターミナルで作業を完了したら、下のボタンを押してください：</p>
+                    <button type="submit" disabled={checking} className="btn btn-wide">
+                      {checking ? "確認中..." : currentStation.buttonText}
                     </button>
                   </div>
-                </form>
-              ) : (
-                <div>
-                  <p className="answer-label">右のターミナルでファイルを書き換えたら、下のボタンを押してください：</p>
-                  <button type="button" onClick={handleCheckStation5} className="btn btn-wide">
-                    ✔ システム正常化を確認（終着駅へ到着）
-                  </button>
-                </div>
-              )}
+                )}
+              </form>
 
               {feedback && <div className={`feedback feedback-${feedback.type}`}>{feedback.text}</div>}
             </div>
@@ -427,7 +462,6 @@ export default function Home() {
             key={terminalKey}
             token={token}
             onWsReady={handleWsReady}
-            onStation5Result={handleStation5Result}
           />
         </section>
       </div>

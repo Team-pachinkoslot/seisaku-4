@@ -51,7 +51,7 @@ export default function TerminalView({
         scrollback: 1000,
         scrollOnUserInput: true,
         rows: 26,
-        fontSize: 15,
+        fontSize: 18,
         fontFamily: '"Courier New", Consolas, monospace',
         customGlyphs: false,
         rescaleOverlappingGlyphs: true,
@@ -84,7 +84,7 @@ export default function TerminalView({
             rows: term?.rows ?? 24,
           })
         );
-  // 特殊記号（㉿）による文字幅ズレを防ぐためシンプルなプロンプトへ切り替え
+        // 特殊記号（㉿）による文字幅ズレを防ぐためシンプルなプロンプトへ切り替え
         setTimeout(() => {
           ws?.send("export PS1='\\u@kali:\\w\\$ ' && clear\r");
         }, 300);

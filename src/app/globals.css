@@ -227,9 +227,9 @@ body {
 }
 
 .auth-tab {
-  padding: 3px 10px;
+  padding: 4px 12px;
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-sub);
   background: transparent;
@@ -252,8 +252,8 @@ body {
 .auth-input {
   flex: 1;
   min-width: 90px;
-  padding: 6px 8px;
-  font-size: 12px;
+  padding: 7px 10px;
+  font-size: 14px;
   color: #fff;
   background: #06080b;
   border: 1px solid #3a4250;
@@ -265,9 +265,9 @@ body {
 }
 
 .auth-btn {
-  padding: 6px 12px;
+  padding: 7px 14px;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: #fff;
   background: var(--accent);
@@ -296,7 +296,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .auth-user-name {
@@ -306,7 +306,7 @@ body {
 
 .auth-timer {
   font-family: ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 13px;
   color: #fcd34d;
   background: rgba(245, 158, 11, 0.12);
   padding: 2px 6px;
@@ -319,9 +319,9 @@ body {
 }
 
 .auth-sub-btn {
-  padding: 4px 8px;
+  padding: 5px 10px;
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-sub);
   background: #1a1f27;
@@ -341,18 +341,18 @@ body {
 
 .auth-error {
   margin: 0;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: #fda4af;
 }
 
-/* ---------- 問題と答え ---------- */
+/* ---------- 問題と答え（文字を大きく調整） ---------- */
 .mission {
-  padding: 12px 14px;
+  padding: 14px 16px;
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .mission-head {
@@ -363,8 +363,8 @@ body {
 }
 
 .badge {
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: 5px 12px;
+  font-size: 14px;
   font-weight: 700;
   color: #fcd34d;
   background: rgba(245, 158, 11, 0.15);
@@ -374,7 +374,8 @@ body {
 
 .link-btn {
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 700;
   color: #38bdf8;
   background: none;
   border: none;
@@ -387,25 +388,26 @@ body {
 
 .mission-title {
   margin: 0;
-  padding-left: 10px;
-  font-size: 16px;
+  padding-left: 12px;
+  font-size: 20px;
+  line-height: 1.4;
   border-left: 4px solid var(--accent);
 }
 
 .mission-desc {
   margin: 0;
-  padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.6;
+  padding: 12px 14px;
+  font-size: 16px;
+  line-height: 1.7;
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid #222832;
   border-radius: 6px;
 }
 
 .hint {
-  padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.6;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.65;
   color: #fde68a;
   background: rgba(120, 53, 15, 0.35);
   border: 1px solid rgba(245, 158, 11, 0.4);
@@ -414,17 +416,17 @@ body {
 
 .answer {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid #222832;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .answer-label {
   display: block;
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-sub);
 }
@@ -437,9 +439,9 @@ body {
 .answer-input {
   flex: 1;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 11px 14px;
   font-family: ui-monospace, monospace;
-  font-size: 14px;
+  font-size: 16px;
   color: #fff;
   background: #07090c;
   border: 2px solid #3a4250;
@@ -451,9 +453,9 @@ body {
 }
 
 .btn {
-  padding: 10px 20px;
+  padding: 11px 22px;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   color: #fff;
   background: var(--accent);
@@ -469,13 +471,14 @@ body {
 }
 .btn-wide {
   width: 100%;
-  padding: 12px;
+  padding: 14px;
 }
 
 .feedback {
-  padding: 10px 12px;
-  font-size: 13px;
+  padding: 12px 14px;
+  font-size: 15px;
   font-weight: 700;
+  line-height: 1.5;
   border-radius: 6px;
   border: 1px solid;
 }
@@ -491,22 +494,23 @@ body {
 }
 
 .clear-box {
-  padding: 16px;
+  padding: 18px;
   text-align: center;
   background: rgba(6, 78, 59, 0.5);
   border: 2px solid var(--accent);
   border-radius: 8px;
 }
 .clear-box p {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
+  font-size: 16px;
   font-weight: 700;
   color: #6ee7b7;
 }
 .flag {
   display: inline-block;
-  padding: 8px 18px;
+  padding: 10px 20px;
   font-family: ui-monospace, monospace;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: #fcd34d;
@@ -538,7 +542,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 8px 14px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-sub);
   background: #1a1f27;
   border-bottom: 1px solid var(--panel-border);
