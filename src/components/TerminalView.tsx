@@ -64,7 +64,8 @@ export default function TerminalView({
 
       setStatus("connecting");
 
-      const baseWsUrl = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8081";
+      const defaultHost = typeof window !== "undefined" ? window.location.hostname : "localhost";
+      const baseWsUrl = process.env.NEXT_PUBLIC_WS_URL || `ws://${defaultHost}:8081`;
       const wsUrl = `${baseWsUrl}?guestId=${encodeURIComponent(guestId)}`;
       ws = new WebSocket(wsUrl);
       wsRef.current = ws;

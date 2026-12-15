@@ -66,6 +66,13 @@ function createRandomGuestId() {
   return `g_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
 }
 
+function getApiUrl(path: string) {
+  const wsUrl = process.env.NEXT_PUBLIC_WS_URL;
+  if (!wsUrl) return path;
+  const httpBase = wsUrl.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
+  return `${httpBase}${path}`;
+}
+
 export default function Home() {
   // ブラウザごとの自動ゲストID
   const [guestId, setGuestId] = useState<string>("");
@@ -95,7 +102,7 @@ export default function Home() {
   const handleReset = async () => {
     if (!guestId) return;
     try {
-      await fetch("/api/reset", {
+      await fetch(getApiUrl("/api/reset"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ guestId }),
@@ -122,7 +129,7 @@ export default function Home() {
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/verify", {
+      const res = await fetch(getApiUrl("/api/verify"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
